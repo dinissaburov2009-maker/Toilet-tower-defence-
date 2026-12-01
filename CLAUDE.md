@@ -1,0 +1,38 @@
+# CLAUDE.md — архитектурный закон проекта Toilet Tower Defense
+
+Мобильная 3D tower defense (Three.js WebGPU + React 19 + Zustand), деплой на GitHub Pages.
+Владелец работает ТОЛЬКО с телефона/планшета: никаких ручных шагов в Blender/CLI.
+
+## Незыблемые правила
+1. `vite.config.ts`: `base: './'`. Не менять.
+2. `src/core/` — ЧИСТЫЙ TypeScript. Запрещены импорты `three`, `react`, `zustand`, DOM. Только данные и логика симуляции (фикс. тик 20 Hz).
+3. `src/render/` читает состояние из `core/`, ничего в нём не меняет.
+4. `src/ui/` общается с симуляцией только через `store/matchStore.ts`.
+5. Импорт Three.js ТОЛЬКО `from 'three/webgpu'` (и `three/tsl`, `three/addons/...`). Смешивать с `from 'three'` нельзя — разные классы.
+6. Постобработка только `THREE.RenderPipeline`. Не использовать `EffectComposer`, `PostProcessing`, `THREE.Clock` (есть `THREE.Timer`), ручной `requestAnimationFrame` (есть `renderer.setAnimationLoop`).
+7. Шейдеры — только TSL/NodeMaterial. Никакого сырого GLSL, `ShaderMaterial`, `onBeforeCompile`.
+8. Selective Bloom читает канал `emissive` (MRT). Светящееся = `MeshStandardNodeMaterial` с `emissive` + `emissiveIntensity`. `MeshBasicNodeMaterial` в bloom не попадает.
+9. Zero-GC в игровом цикле: никаких `new Vector3/Matrix4/Quaternion/Color` внутри `update()`/loop. Временные объекты — на уровне модуля/класса.
+10. Враги — `InstancedMesh` (1 draw call на тип). Снаряды/лучи/цифры урона/частицы — Object Pool.
+11. Освещение: 1 HemisphereLight + 1 DirectionalLight. Динамические PointLight запрещены.
+12. Пресеты графики: HIGH / MEDIUM / LOW (см. `PRESETS` в `Engine.ts`). LOW — без RenderPipeline.
+13. Звуки — только процедурный Web Audio (`SoundEngine`). Аудиофайлов нет.
+14. Хранилище — через `StorageAdapter` (`store/storage.ts`), чтобы позже заменить на REST/WebSocket.
+15. Новые 3D-модели из Tripo/Blockbench: сжатые `.glb` в `public/models/`, подключение по ID юнита через `AssetLoader` (GLTF + Draco + Meshopt + KTX2).
+16. Никаких `// TODO`, заглушек и обрезанных файлов. Только законченный код.
+17. Типы Three.js не хватает — дописывать в `src/types/three-webgpu.d.ts`, не использовать `any`.
+
+## Проверка перед коммитом
+`npx tsc --noEmit` и `npm run build` — 0 ошибок.
+
+## Отладка на телефоне
+`?debug=1` в URL или переключатель Eruda в Настройках. HUD: FPS · Backend · Draw Calls.
+
+## Структура
+См. ТЗ: `src/{core,audio,render,store,ui}`, `.github/workflows/deploy.yml`, `public/models/`.
+
+## Статус этапов
+- [x] Этап 1 — каркас, деплой, Engine (RenderPipeline + Selective Bloom + 3 пресета), TouchCamera, SoundEngine, eruda
+- [ ] Этап 2 — core/ + EnemyRenderer + VfxPool
+- [ ] Этап 3 — ModelFactory + MapBuilder
+- [ ] Этап 4 — store/ + UI + App.tsx
