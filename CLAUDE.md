@@ -34,5 +34,9 @@
 ## Статус этапов
 - [x] Этап 1 — каркас, деплой, Engine (RenderPipeline + Selective Bloom + 3 пресета), TouchCamera, SoundEngine, eruda
 - [ ] Этап 2 — core/ + EnemyRenderer + VfxPool
+  - [x] 2.1 types.ts + data/{units,enemies,maps}.ts
+  - [ ] 2.2 PathSystem + WaveSystem
+  - [ ] 2.3 Simulation + CombatSystem
+  - [ ] 2.4 EnemyRenderer + VfxPool
 - [ ] Этап 3 — ModelFactory + MapBuilder
 - [ ] Этап 4 — store/ + UI + App.tsx
