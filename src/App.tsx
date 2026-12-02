@@ -6,15 +6,18 @@ import { EnemyRenderer } from './render/EnemyRenderer';
 import { VfxPool } from './render/VfxPool';
 import { TowerRenderer } from './render/TowerRenderer';
 import { buildMap } from './render/MapBuilder';
-import { buildLobby } from './render/LobbyMapBuilder';
+import { buildLobby, type LobbyZone } from './render/LobbyMapBuilder';
 import { PlayerController } from './render/PlayerController';
 import { EV } from './core/entities';
+import type { MapId } from './core/types';
 import { sound } from './audio/SoundEngine';
 import { useMatchStore } from './store/matchStore';
 import { useMetaStore, type GraphicsLevel } from './store/metaStore';
 import { BattleHud } from './ui/BattleHud';
 import { InstallCard } from './ui/InstallCard';
 import { Lobby } from './ui/Lobby';
+import { SummonModal } from './ui/SummonModal';
+import { AfkHud, MatchModal, TradingModal } from './ui/ZoneModals';
 import { TouchControls } from './ui/TouchControls';
 
 /**
@@ -22,6 +25,9 @@ import { TouchControls } from './ui/TouchControls';
  * Экран выбирается по matchStore.sim: нет матча — 3D-лобби (игрок бегает по площади) + меню,
  * есть — сцена боя + BattleHud. Кадр рисуется всегда (engine.rendering = true).
  */
+
+/** Окно, открытое входом в зону 3D-лобби. */
+type ZoneModal = { kind: 'summon' } | { kind: 'match'; mapId?: MapId; endless: boolean } | { kind: 'trading' };
 
 interface Game {
   eng: Engine;
@@ -43,6 +49,10 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   /** Открыто ли 2D-меню лобби поверх 3D-площади. */
   const [menuOpen, setMenuOpen] = useState(false);
+  /** Окно зоны (Summon / Matchmaking / Trading) и режим AFK World. */
+  const [zoneModal, setZoneModal] = useState<ZoneModal | null>(null);
+  const [afk, setAfk] = useState(false);
+  const afkZoneRef = useRef<LobbyZone | null>(null);
 
   const sim = useMatchStore((s) => s.sim);
   const showFps = useMetaStore((s) => s.showFps);
@@ -115,14 +125,66 @@ export default function App() {
     player.teleport(lobby.spawn.x, 0, lobby.spawn.z, lobby.spawn.heading);
     player.setActive(true);
 
+    // ── триггеры зон: вход в круг -> окно/режим; повторно сработает только после выхода из круга ──
+    const zones = lobby.zones;
+    afkZoneRef.current = zones.find((z) => z.kind === 'afk') ?? null;
+    let active: LobbyZone | null = null;
+    const enter = (z: LobbyZone): void => {
+      sound.unlock();
+      switch (z.kind) {
+        case 'summon':
+          setZoneModal({ kind: 'summon' });
+          break;
+        case 'match':
+          setZoneModal({ kind: 'match', mapId: z.mapId, endless: z.endless === true });
+          break;
+        case 'trading':
+          setZoneModal({ kind: 'trading' });
+          break;
+        case 'afk':
+          setAfk(true);
+          break;
+      }
+    };
+
     const off = eng.onFrame((dt, t) => {
       player.update(dt);
-      eng.setShadowFocus(player.position.x, player.position.y, player.position.z);
+      const px = player.position.x;
+      const py = player.position.y;
+      const pz = player.position.z;
+      eng.setShadowFocus(px, py, pz);
       lobby.update(dt, t);
+
+      if (active) {
+        const dx = px - active.x;
+        const dz = pz - active.z;
+        const lr = active.r + 0.9;
+        if (dx * dx + dz * dz > lr * lr || Math.abs(py - active.y) > 2.2) {
+          if (active.kind === 'afk') setAfk(false);
+          active = null;
+          lobby.setActiveZone(null);
+        }
+      }
+      if (!active) {
+        for (let i = 0; i < zones.length; i++) {
+          const z = zones[i];
+          const dx = px - z.x;
+          const dz = pz - z.z;
+          if (dx * dx + dz * dz < z.r * z.r && Math.abs(py - z.y) < 1.6) {
+            active = z;
+            lobby.setActiveZone(z.id);
+            enter(z);
+            break;
+          }
+        }
+      }
     });
 
     return () => {
       off();
+      setZoneModal(null);
+      setAfk(false);
+      afkZoneRef.current = null;
       player.setActive(false);
       player.colliders = [];
       player.heightAt = () => 0;
@@ -277,6 +339,13 @@ export default function App() {
     };
   }, [ready, sim]);
 
+  // ───────── выход из AFK World: телепорт перед порталом (зона отпустит режим сама) ─────────
+  const exitAfk = (): void => {
+    const g = gameRef.current;
+    const z = afkZoneRef.current;
+    if (g && z?.exit) g.player.teleport(z.exit.x, 0, z.exit.z, z.exit.heading);
+  };
+
   // ───────── графика из Настроек -> живой движок ─────────
   const applyGraphics = (g: GraphicsLevel): void => {
     presetRef.current = g;
@@ -312,9 +381,21 @@ export default function App() {
             ☰ Меню
           </button>
           <TouchControls
+            hidden={zoneModal !== null}
             onMove={(x, y) => gameRef.current?.player.setJoystick(x, y)}
             onJump={() => gameRef.current?.player.jump()}
           />
+          {afk && zoneModal === null && <AfkHud onExit={exitAfk} />}
+          {zoneModal?.kind === 'summon' && <SummonModal onClose={() => setZoneModal(null)} />}
+          {zoneModal?.kind === 'match' && (
+            <MatchModal
+              mapId={zoneModal.mapId}
+              endlessOnly={zoneModal.endless}
+              canPlay={ready}
+              onClose={() => setZoneModal(null)}
+            />
+          )}
+          {zoneModal?.kind === 'trading' && <TradingModal onClose={() => setZoneModal(null)} />}
         </>
       )}
 
