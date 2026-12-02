@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { DIFFICULTIES, MAPS, MAP_IDS } from '../core/data/maps';
 import type { Difficulty, MapId } from '../core/types';
 import { sound } from '../audio/SoundEngine';
@@ -118,9 +118,13 @@ function RewardsModal({ onClose }: { onClose: () => void }) {
 interface LobbyProps {
   /** Применить пресет графики к живому движку (передаётся в Настройки). */
   onGraphicsChange?: (g: GraphicsLevel) => void;
+  /** false — движок ещё не готов: «ИГРАТЬ» заблокирована. */
+  canPlay?: boolean;
+  /** Дополнительный блок в конце прокручиваемой области (карточка установки PWA). */
+  extra?: ReactNode;
 }
 
-export function Lobby({ onGraphicsChange }: LobbyProps) {
+export function Lobby({ onGraphicsChange, canPlay = true, extra }: LobbyProps) {
   const coins = useMetaStore((s) => s.coins);
   const gems = useMetaStore((s) => s.gems);
   const loadout = useMetaStore((s) => s.loadout);
@@ -141,7 +145,7 @@ export function Lobby({ onGraphicsChange }: LobbyProps) {
 
   const play = (): void => {
     sound.unlock();
-    if (!unlocked) {
+    if (!unlocked || !canPlay) {
       sound.play('hit');
       return;
     }
@@ -238,11 +242,12 @@ export function Lobby({ onGraphicsChange }: LobbyProps) {
 
         {!unlocked && <p className="lb-note warn">Карта закрыта: пройди «{unlockName}» на любой сложности, кроме Endless.</p>}
         {msg && <p className="lb-note warn">{msg}</p>}
+        {extra}
       </div>
 
       <div className="lb-bottom">
-        <button className="lb-play" disabled={!unlocked} onClick={play}>
-          ▶ ИГРАТЬ
+        <button className="lb-play" disabled={!unlocked || !canPlay} onClick={play}>
+          {canPlay ? '▶ ИГРАТЬ' : 'Загрузка…'}
         </button>
         <div className="lb-nav">
           <button className="lb-nav-btn" onClick={() => open('summon')}>
