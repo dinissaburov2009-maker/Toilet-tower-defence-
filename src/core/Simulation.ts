@@ -15,6 +15,10 @@ export interface MatchResult {
   wave: number;
   coins: number;
   gems: number;
+  /** Убито врагов за матч. */
+  kills: number;
+  /** Типы врагов, убитых хотя бы раз за матч (для Index). */
+  killedTypes: EnemyId[];
 }
 
 const TICK = 0.05; // 20 Hz
@@ -55,6 +59,10 @@ export class Simulation implements CombatHost {
   autoSkip = false;
   metaCoins = 0;
   metaGems = 0;
+  /** Убито врагов (статистика для квестов). */
+  kills = 0;
+  /** Сколько врагов каждого типа убито (для Index). Заполняется лениво, без аллокаций в кадре. */
+  readonly killsByType: Partial<Record<EnemyId, number>> = {};
 
   private readonly combat: CombatSystem;
   private readonly spawner = new WaveSpawner();
@@ -238,6 +246,8 @@ export class Simulation implements CombatHost {
       if (e.dist >= 0) {
         const reward = Math.round(e.def.reward * this.diff.rewardMul);
         this.cash += reward;
+        this.kills++;
+        this.killsByType[e.typeId] = (this.killsByType[e.typeId] ?? 0) + 1;
         this.emit(EV.Kill, e.x, e.z, reward, e.def.boss ? 1 : 0, e.uid);
       }
       const w = e.wave;
@@ -376,6 +386,8 @@ export class Simulation implements CombatHost {
       wave: this.wave,
       coins: this.metaCoins + (won ? VICTORY_COINS[this.diff.id] : cleared * 10),
       gems: this.metaGems + (won ? VICTORY_GEMS[this.diff.id] : 0),
+      kills: this.kills,
+      killedTypes: (Object.keys(this.killsByType) as EnemyId[]).filter((k) => (this.killsByType[k] ?? 0) > 0),
     };
   }
 }
