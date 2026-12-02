@@ -51,6 +51,7 @@ export const MAPS: Record<MapId, MapDef> = {
       { x: 19, z: 5, w: 3, d: 6 }, // база
       { x: -20, z: -12, w: 6, d: 6 }, // реактор A
       { x: 10, z: 10, w: 8, d: 6 }, // реактор B
+      { x: 1, z: 5.9, w: 10, d: 2.2 }, // охлаждающий канал (мост на пути x=6)
     ],
     cameraTarget: { x: 0, z: 0 },
     cameraDistance: 38,
