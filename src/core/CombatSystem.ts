@@ -37,6 +37,12 @@ export class CombatSystem {
     const final = ignoreArmor ? amount : amount * (1 - e.def.armor);
     if (src) src.totalDamage += final > e.hp ? e.hp : final;
     e.hp -= final;
+    if (!ignoreArmor && final > 0) {
+      // сила вспышки зависит от доли удара в HP, но слабая вспышка видна всегда
+      const f = final / (e.maxHp * 0.03 + 1e-6);
+      const v = f < 0.3 ? 0.3 : f > 1 ? 1 : f;
+      if (v > e.hitFlash) e.hitFlash = v;
+    }
     return final;
   }
 
@@ -104,6 +110,7 @@ export class CombatSystem {
       if (e.hp <= 0) continue;
       const def = e.def;
       e.clock += dt;
+      if (e.hitFlash > 0) e.hitFlash = e.hitFlash > dt * 8 ? e.hitFlash - dt * 8 : 0;
 
       if (e.burnTimer > 0) {
         e.burnTimer -= dt;
