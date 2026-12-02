@@ -195,7 +195,7 @@ function RankModal({ rankIndex, onClose }: { rankIndex: number; onClose: () => v
           <span>{r.bonus}</span>
         </div>
       ))}
-      <div className="lh-box">Пока ранг растёт от пройденных карт, рекордов Endless, коллекции юнитов и XP за квесты. Настоящий XP и пассивные бонусы — в одном из следующих обновлений.</div>
+      <div className="lh-box">XP даётся за убийства врагов, пройденные волны, победы и квесты. Бонус ранга к стартовому Cash действует в каждом матче, бонус удачи — в Summon.</div>
     </Modal>
   );
 }
@@ -204,11 +204,9 @@ export function LobbyHud({ canPlay, onGraphicsChange, onBusy }: LobbyHudProps) {
   const coins = useMetaStore((s) => s.coins);
   const gems = useMetaStore((s) => s.gems);
   const loadout = useMetaStore((s) => s.loadout);
-  const owned = useMetaStore((s) => s.owned);
-  const cleared = useMetaStore((s) => s.cleared);
-  const bestEndless = useMetaStore((s) => s.bestEndless);
+  const xp = useMetaStore((s) => s.xp);
+  const clearedCount = useMetaStore((s) => Object.keys(s.cleared).length);
   const lastDaily = useMetaStore((s) => s.lastDaily);
-  const rankXp = useMetaStore((s) => s.rankXp);
   const claimableQuests = useClaimableQuests();
   const [modal, setModal] = useState<HudModal>(null);
   /** Откуда открыт Index (чтобы «закрыть» возвращало в Summon). */
@@ -219,12 +217,7 @@ export function LobbyHud({ canPlay, onGraphicsChange, onBusy }: LobbyHudProps) {
   }, [modal, onBusy]);
   useEffect(() => () => onBusy(false), [onBusy]);
 
-  const clearedCount = Object.keys(cleared).length;
-  const rank = useMemo(() => {
-    let sum = 0;
-    for (const k of Object.keys(bestEndless)) sum += bestEndless[k as MapId] ?? 0;
-    return computeRank(clearedCount, sum, owned.length, rankXp);
-  }, [clearedCount, bestEndless, owned.length, rankXp]);
+  const rank = useMemo(() => computeRank(xp), [xp]);
 
   const open = (m: HudModal): void => setModal(m);
   const close = (): void => setModal(null);

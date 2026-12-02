@@ -69,7 +69,7 @@ export function CrateReveal({ results, onBack, againLabel, againDisabled, onAgai
                   </div>
                   <div className="sm-name">{UNITS[r.unitId].name}</div>
                   <div className="sm-rar">{RARITY_NAMES[r.rarity]}</div>
-                  {r.isNew ? <div className="sm-tag new">NEW</div> : <div className="sm-tag dup">+${fmtNum(r.refund)}</div>}
+                  {r.isNew ? <div className="sm-tag new">NEW</div> : <div className="sm-tag dup">{r.sold ? `+$${fmtNum(r.refund)}` : `x${r.copies}`}</div>}
                 </>
               ) : (
                 <div className="sm-back">?</div>
@@ -86,7 +86,7 @@ export function CrateReveal({ results, onBack, againLabel, againDisabled, onAgai
         <>
           <div className="lh-box" style={{ textAlign: 'center' }}>
             Новых: {newCount}
-            {refund > 0 ? ` · дубликаты проданы: +$${fmtNum(refund)}` : ''}
+            {refund > 0 ? ` · автопродажа: +$${fmtNum(refund)}` : ''}
           </div>
           <div className="lb-row">
             <button type="button" className="cx-btn gray" onClick={() => { uiClick(); onBack(); }}>

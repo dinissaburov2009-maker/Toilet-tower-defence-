@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { PITY_GODLY, PITY_MYTHIC, UNITS, unitsByRarity } from '../core/data/units';
 import type { Rarity } from '../core/types';
 import { sound } from '../audio/SoundEngine';
-import { CRATES, DUPLICATE_COINS, luckChance, useMetaStore, type CrateKind, type SummonResult } from '../store/metaStore';
+import { AUTO_SELL_RARITIES, CRATES, DUPLICATE_COINS, effectiveChance, useMetaStore, type CrateKind, type SummonResult } from '../store/metaStore';
 import { Modal, RARITIES, RARITY_NAMES, fmtNum, uiClick } from './common';
 import { UnitIcon } from './Portrait';
 import './units.css';
@@ -54,6 +54,9 @@ export function SummonModal({ onClose, onOpenIndex }: Props) {
   const pity = useMetaStore((s) => s.pity);
   const summon = useMetaStore((s) => s.summon);
   const luckUntil = useMetaStore((s) => s.boostUntil.luck);
+  const xp = useMetaStore((s) => s.xp);
+  const autoSell = useMetaStore((s) => s.autoSell);
+  const setAutoSell = useMetaStore((s) => s.setAutoSell);
 
   const [crate, setCrate] = useState<CrateKind>('basic');
   const [results, setResults] = useState<SummonResult[] | null>(null);
@@ -117,7 +120,7 @@ export function SummonModal({ onClose, onOpenIndex }: Props) {
                     </div>
                     <div className="sm-name">{u.name}</div>
                     <div className="sm-rar">{RARITY_NAMES[r.rarity]}</div>
-                    {r.isNew ? <div className="sm-tag new">NEW</div> : <div className="sm-tag dup">+${fmtNum(r.refund)}</div>}
+                    {r.isNew ? <div className="sm-tag new">NEW</div> : <div className="sm-tag dup">{r.sold ? `+$${fmtNum(r.refund)}` : `x${r.copies}`}</div>}
                   </>
                 ) : (
                   <div className="sm-back">?</div>
@@ -130,7 +133,7 @@ export function SummonModal({ onClose, onOpenIndex }: Props) {
           <>
             <div className="lh-box" style={{ textAlign: 'center' }}>
               Новых: {newCount}
-              {refund > 0 ? ` · дубликаты проданы: +$${fmtNum(refund)}` : ''}
+              {refund > 0 ? ` · автопродажа: +$${fmtNum(refund)}` : ''}
             </div>
             <div className="lb-row">
               <button type="button" className="cx-btn gray" onClick={() => { uiClick(); setResults(null); }}>
@@ -156,7 +159,7 @@ export function SummonModal({ onClose, onOpenIndex }: Props) {
   // ───────── основное окно ─────────
   const def = CRATES[crate];
   const luckOn = luckUntil > Date.now();
-  const rates = luckOn ? luckChance(def.chance) : def.chance;
+  const rates = effectiveChance(def.chance, luckOn, xp);
   const mythicLeft = Math.max(1, PITY_MYTHIC - pity.mythic);
   const godlyLeft = Math.max(1, PITY_GODLY - pity.godly);
 
@@ -237,14 +240,21 @@ export function SummonModal({ onClose, onOpenIndex }: Props) {
           {/* зона 3: Auto Sell */}
           <div className="sc-zone">
             <div className="lh-sec">Auto Sell</div>
-            <div className="sc-note">Дубликаты продаются автоматически сразу при призыве:</div>
-            {RARITIES.map((r) => (
+            <div className="sc-note">Лишние копии выбранных редкостей продаются сразу при призыве. Mythic и Godly копии всегда сохраняются.</div>
+            {AUTO_SELL_RARITIES.map((r) => (
               <div key={r} className="sc-auto-row">
                 {RARITY_NAMES[r]}
                 <span>+${fmtNum(DUPLICATE_COINS[r])}</span>
+                <button
+                  type="button"
+                  className={`sc-auto-tgl ${autoSell[r] ? 'on' : ''}`}
+                  aria-pressed={autoSell[r]}
+                  onClick={() => { uiClick(); setAutoSell(r, !autoSell[r]); }}
+                >
+                  {autoSell[r] ? 'On' : 'Off'}
+                </button>
               </div>
             ))}
-            <div className="sc-note">Переключатели On/Off по редкостям появятся вместе с экземплярами юнитов (Этап 5).</div>
           </div>
         </div>
       </div>

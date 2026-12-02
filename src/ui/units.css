@@ -13,6 +13,7 @@
 .yu-cell.dim { opacity: 0.4; }
 .yu-cost { font: 900 13px/1 'Arial Rounded MT Bold', system-ui, sans-serif; color: #ffe85a; text-shadow: -1px -1px 0 var(--ink), 1px -1px 0 var(--ink), -1px 1px 0 var(--ink), 1px 1px 0 var(--ink); }
 .yu-nm { font: 800 10px/1.1 system-ui, sans-serif; text-align: center; overflow-wrap: anywhere; }
+.yu-cnt { position: absolute; top: 2px; left: 2px; padding: 2px 5px; border-radius: 8px; background: #1b2a6b; border: 2px solid var(--ink); font: 900 10px/1 system-ui; }
 .yu-sell-mark { position: absolute; top: 2px; right: 2px; padding: 2px 5px; border-radius: 8px; background: #e02424; border: 2px solid var(--ink); font: 900 9px/1 system-ui; }
 .yu-card { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 3px solid var(--ink); border-radius: 16px; background: linear-gradient(180deg, color-mix(in srgb, var(--rc, #5a6483) 55%, #1a2a6a), #14204f); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25); }
 .yu-card-head { display: flex; gap: 10px; align-items: center; }
@@ -50,7 +51,10 @@
 .sc-buy .cx-btn { min-height: 50px; flex-direction: column; gap: 3px; }
 .sc-buy .cx-btn small { font: 800 11px/1 system-ui; text-shadow: none; display: inline-flex; align-items: center; gap: 4px; }
 .sc-auto-row { display: flex; justify-content: space-between; padding: 5px 8px; border-radius: 9px; background: rgba(0, 0, 0, 0.28); font: 800 12px/1.2 system-ui, sans-serif; }
-.sc-auto-row span { color: #ffe85a; }
+.sc-auto-row span { color: #ffe85a; margin-left: auto; margin-right: 8px; }
+.sc-auto-row { align-items: center; }
+.sc-auto-tgl { min-width: 44px; padding: 4px 8px; border-radius: 9px; border: 2px solid var(--ink); background: #6b6f7a; color: #fff; font: 900 11px/1 system-ui; touch-action: manipulation; }
+.sc-auto-tgl.on { background: #2fbf4a; }
 .sc-note { font: 700 11px/1.35 system-ui, sans-serif; opacity: 0.85; }
 .sm-icon .pt-plate { margin: 0 auto; }
 

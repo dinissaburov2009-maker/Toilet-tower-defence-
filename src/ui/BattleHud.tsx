@@ -197,6 +197,8 @@ export function BattleHud() {
               <span>🪙 +{outcome.coins}</span>
               <span>💎 +{outcome.gems}</span>
             </div>
+            {outcome.xp > 0 && <p className="bh-note">+{outcome.xp} XP</p>}
+            {outcome.rankUp && <p className="bh-note">Новый ранг: {outcome.rankUp}!</p>}
             {outcome.newBestWave && <p className="bh-note">Новый рекорд Endless!</p>}
             {outcome.unlockedMap && <p className="bh-note">Открыта карта: {MAPS[outcome.unlockedMap].name}</p>}
             <button className="cx-btn blue bh-big" onClick={restart}>

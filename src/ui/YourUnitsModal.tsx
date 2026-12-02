@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { LOADOUT_SLOTS, MAX_LEVEL, STARTER_UNITS, UNITS, UNIT_IDS } from '../core/data/units';
+import { LOADOUT_SLOTS, MAX_LEVEL, UNITS, UNIT_IDS } from '../core/data/units';
 import type { LevelStats, Rarity, UnitDef, UnitId } from '../core/types';
 import { sound } from '../audio/SoundEngine';
-import { BOOSTERS, BOOSTER_KINDS, BOOSTER_MINUTES, sellPrice, useMetaStore } from '../store/metaStore';
+import { BOOSTERS, BOOSTER_KINDS, BOOSTER_MINUTES, sellPrice, sellableOf, useMetaStore } from '../store/metaStore';
 import { Modal, RARITIES, RARITY_NAMES, dec, fmtNum, uiClick } from './common';
 import { UnitIcon } from './Portrait';
 import './units.css';
@@ -66,6 +66,7 @@ interface Props {
 
 export function YourUnitsModal({ onClose, onOpenSummon }: Props) {
   const owned = useMetaStore((s) => s.owned);
+  const copies = useMetaStore((s) => s.copies);
   const loadout = useMetaStore((s) => s.loadout);
   const coins = useMetaStore((s) => s.coins);
   const toggleLoadout = useMetaStore((s) => s.toggleLoadout);
@@ -103,8 +104,10 @@ export function YourUnitsModal({ onClose, onOpenSummon }: Props) {
     });
   }, [query, owned]);
 
-  const canSell = (id: UnitId): boolean => owned.includes(id) && !loadout.includes(id) && !STARTER_UNITS.includes(id);
-  const gain = picked.reduce((a, id) => a + sellPrice(id), 0);
+  const sellable = (id: UnitId): number => sellableOf(copies, loadout, id);
+  const canSell = (id: UnitId): boolean => sellable(id) > 0;
+  const gain = picked.reduce((a, id) => a + sellPrice(id) * sellable(id), 0);
+  const pickedCount = picked.reduce((a, id) => a + sellable(id), 0);
 
   const onTap = (id: UnitId): void => {
     uiClick();
@@ -113,7 +116,7 @@ export function YourUnitsModal({ onClose, onOpenSummon }: Props) {
       if (!canSell(id)) {
         sound.play('hit');
         setMsg(
-          STARTER_UNITS.includes(id) ? 'Стартовых юнитов продать нельзя.' : loadout.includes(id) ? 'Сначала сними юнита с колоды.' : 'Этого юнита нет в коллекции.',
+          owned.includes(id) ? 'Нет лишних копий: стартовых и экипированных юнитов остаётся одна копия.' : 'Этого юнита нет в коллекции.',
         );
         return;
       }
@@ -142,7 +145,7 @@ export function YourUnitsModal({ onClose, onOpenSummon }: Props) {
     }
     const g = sellUnits(picked);
     sound.play('coin');
-    setMsg(`Продано: ${picked.length} шт. · +${fmtNum(g)} $`);
+    setMsg(`Продано: ${pickedCount} шт. · +${fmtNum(g)} $`);
     setPicked([]);
     setConfirm(false);
   };
@@ -245,7 +248,8 @@ export function YourUnitsModal({ onClose, onOpenSummon }: Props) {
                     <UnitIcon id={id} size={58} equipped={inDeck} locked={!has} />
                     <span className="yu-cost">{has ? `$${u.placeCost}` : '???'}</span>
                     <span className="yu-nm">{has ? u.name : 'Locked'}</span>
-                    {sellMode && picked.includes(id) && <span className="yu-sell-mark">SELL</span>}
+                    {has && (copies[id] ?? 1) > 1 && <span className="yu-cnt">x{copies[id]}</span>}
+                    {sellMode && picked.includes(id) && <span className="yu-sell-mark">SELL x{sellable(id)}</span>}
                   </button>
                 );
               })}
