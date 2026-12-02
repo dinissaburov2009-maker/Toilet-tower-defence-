@@ -6,6 +6,8 @@ import { EnemyRenderer } from './render/EnemyRenderer';
 import { VfxPool } from './render/VfxPool';
 import { TowerRenderer } from './render/TowerRenderer';
 import { buildMap } from './render/MapBuilder';
+import { buildLobby } from './render/LobbyMapBuilder';
+import { PlayerController } from './render/PlayerController';
 import { EV } from './core/entities';
 import { sound } from './audio/SoundEngine';
 import { useMatchStore } from './store/matchStore';
@@ -13,11 +15,12 @@ import { useMetaStore, type GraphicsLevel } from './store/metaStore';
 import { BattleHud } from './ui/BattleHud';
 import { InstallCard } from './ui/InstallCard';
 import { Lobby } from './ui/Lobby';
+import { TouchControls } from './ui/TouchControls';
 
 /**
  * Корень: один движок на всё время жизни приложения.
- * Экран выбирается по matchStore.sim: нет матча — Lobby, есть — сцена + BattleHud.
- * В лобби кадр не рисуется (engine.rendering = false), чтобы не тратить батарею.
+ * Экран выбирается по matchStore.sim: нет матча — 3D-лобби (игрок бегает по площади) + меню,
+ * есть — сцена боя + BattleHud. Кадр рисуется всегда (engine.rendering = true).
  */
 
 interface Game {
@@ -25,6 +28,7 @@ interface Game {
   cam: TouchCamera;
   enemies: EnemyRenderer;
   vfx: VfxPool;
+  player: PlayerController;
 }
 
 export default function App() {
@@ -37,6 +41,8 @@ export default function App() {
 
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Открыто ли 2D-меню лобби поверх 3D-площади. */
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const sim = useMatchStore((s) => s.sim);
   const showFps = useMetaStore((s) => s.showFps);
@@ -51,6 +57,7 @@ export default function App() {
     let cam: TouchCamera | null = null;
     let enemies: EnemyRenderer | null = null;
     let vfx: VfxPool | null = null;
+    let player: PlayerController | null = null;
 
     const meta = useMetaStore.getState();
     sound.setVolume(meta.volume);
@@ -67,7 +74,11 @@ export default function App() {
         enemies = new EnemyRenderer(engine.scene);
         enemies.setShadows(PRESETS[presetRef.current].shadows);
         vfx = new VfxPool(engine.scene, engine.particleScale);
-        gameRef.current = { eng: engine, cam, enemies, vfx };
+        player = new PlayerController(engine.camera, canvas);
+        player.rig.setShadows(PRESETS[presetRef.current].shadows);
+        player.setActive(false);
+        engine.scene.add(player.rig.root);
+        gameRef.current = { eng: engine, cam, enemies, vfx, player };
         setReady(true);
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
@@ -78,6 +89,7 @@ export default function App() {
       cancelled = true;
       setReady(false);
       gameRef.current = null;
+      player?.dispose();
       vfx?.dispose();
       enemies?.dispose();
       cam?.dispose();
@@ -85,10 +97,39 @@ export default function App() {
     };
   }, []);
 
-  // ───────── в лобби сцену не рисуем ─────────
+  // ───────── 3D-лобби: площадь + бегающий игрок ─────────
   useEffect(() => {
     const g = gameRef.current;
-    if (g) g.eng.rendering = sim !== null;
+    if (!ready || !g || sim) return;
+    const { eng, cam, player } = g;
+    const lobby = buildLobby();
+    eng.rendering = true;
+    eng.applyLighting('day');
+    eng.setSkyVisible(true);
+    eng.scene.add(lobby.root);
+    cam.enabled = false;
+    player.heightAt = lobby.heightAt;
+    player.colliders = lobby.colliders;
+    player.worldBound = lobby.bound;
+    player.placementMode = false;
+    player.teleport(lobby.spawn.x, 0, lobby.spawn.z, lobby.spawn.heading);
+    player.setActive(true);
+
+    const off = eng.onFrame((dt, t) => {
+      player.update(dt);
+      eng.setShadowFocus(player.position.x, player.position.y, player.position.z);
+      lobby.update(dt, t);
+    });
+
+    return () => {
+      off();
+      player.setActive(false);
+      player.colliders = [];
+      player.heightAt = () => 0;
+      lobby.dispose();
+      eng.setSkyVisible(false);
+      cam.enabled = true;
+    };
   }, [ready, sim]);
 
   // ───────── сцена матча: карта, башни, кадр ─────────
@@ -101,6 +142,10 @@ export default function App() {
     const map = buildMap(def.id);
     const towers = new TowerRenderer(eng.scene);
     towers.setShadows(PRESETS[presetRef.current].shadows);
+    eng.rendering = true;
+    eng.applyLighting('neon');
+    eng.setSkyVisible(false);
+    eng.setShadowFocus(0, 0, 0);
     eng.scene.add(map.root);
     eng.scene.background = new THREE.Color(map.background);
     enemies.heightAt = map.heightAt;
@@ -239,6 +284,7 @@ export default function App() {
     if (!game) return;
     game.eng.setPreset(g);
     game.enemies.setShadows(PRESETS[g].shadows);
+    game.player.rig.setShadows(PRESETS[g].shadows);
     towersRef.current?.setShadows(PRESETS[g].shadows);
     game.vfx.setParticleScale(game.eng.particleScale);
   };
@@ -258,8 +304,18 @@ export default function App() {
             </div>
           )}
         </>
+      ) : menuOpen ? (
+        <Lobby onGraphicsChange={applyGraphics} canPlay={ready} extra={<InstallCard />} onClose={() => setMenuOpen(false)} />
       ) : (
-        <Lobby onGraphicsChange={applyGraphics} canPlay={ready} extra={<InstallCard />} />
+        <>
+          <button type="button" className="lb-menu-btn" onClick={() => setMenuOpen(true)}>
+            ☰ Меню
+          </button>
+          <TouchControls
+            onMove={(x, y) => gameRef.current?.player.setJoystick(x, y)}
+            onJump={() => gameRef.current?.player.jump()}
+          />
+        </>
       )}
 
       {error && <div className="chip err">Ошибка запуска: {error}</div>}
