@@ -43,7 +43,8 @@
   - [x] 4.1 store/{storage,metaStore,matchStore}.ts (+ debug.ts читает флаг eruda через StorageAdapter)
   - [x] 4.2 ui/BattleHud.tsx + ui/TowerInspector.tsx; App.tsx теперь читает матч из matchStore (отладочное меню слева — временное)
   - [x] 4.3 ui/{common.tsx,Lobby.tsx,SummonModal.tsx,InventoryModal.tsx,SettingsModal.tsx} + стили .lb-/.sm-/.iv-/.st-/.rw- в index.css (в App пока НЕ подключены)
-  - [ ] 4.4 финальный App.tsx (роутер Lobby <-> Battle, PWA), адаптив 375px
+  - [x] 4.4 финальный App.tsx (роутер Lobby <-> Battle по matchStore.sim), ui/InstallCard.tsx (PWA), Engine.rendering, адаптив 375px, .dbg-меню удалено
+  - [ ] ФИНАЛ: проверка eruda (?debug=1), чистая сборка на Actions, правки по итогам теста на телефоне
 
 ## API ядра (для render/ и store/)
 - `new Simulation(mapId, difficulty)`; каждый кадр `sim.update(realDt)`. Фикс. тик 20 Hz, `sim.alpha` — интерполяция.
@@ -82,8 +83,8 @@
 ## Контракты ui/ и App (Этап 4.2)
 - `BattleHud` (весь боевой интерфейс) и `TowerInspector` (вложен в BattleHud) читают ТОЛЬКО `useMatchStore`. Статические данные (`UNITS`, `MAPS`) читать можно.
 - `App.tsx` (рендер-сторона): сцена пересобирается при смене `matchStore.sim`; `matchStore.subscribe` переносит `placing`/`selectedUid` в 3D (режим установки камеры, призрак, радиус); кадр заканчивается `matchStore.sync(sim)`; тап по карте -> `placeAt`, тап по башне -> `selectTower`.
-- Пока нет матча (старт, «Выйти») App сам запускает выбранные карту/сложность. Лобби появится в 4.3–4.4.
-- Колода матча берётся из метапрофиля: сейчас только Cameraman + Speakerman, остальные юниты откроет Summon (4.3).
+- Роутер: `matchStore.sim === null` -> `<Lobby/>`, иначе `<BattleHud/>`. «Выйти» в итогах = `matchStore.leave()` -> снова лобби. App больше не стартует матч сам.
+- Колода матча берётся из метапрофиля (`metaStore.loadout`); новых юнитов открывает Summon.
 
 ## Контракты ui/ лобби (Этап 4.3)
 - `ui/common.tsx`: `Modal` (title/onClose/wide/lockBackdrop), `RARITIES`, `RARITY_NAMES`, `UNIT_ICON` (эмодзи), `ATTACK_NAMES`, `unitStatLines(id, level)`, `fmtNum`, `uiClick`.
@@ -91,3 +92,9 @@
 - `RewardsModal` (ежедневная награда + промокоды) живёт внутри Lobby.tsx.
 - `SettingsModal` пишет в metaStore (graphics/volume/muted/showFps), звук применяет сам (`sound.setVolume/setMuted`); пресет графики на живой движок применяет App через `onGraphicsChange`. `showFps` читает App (4.4).
 - Тексты ввода (`.rw-input`) требуют `user-select: text` — на body стоит `user-select: none`; прокручиваемым зонам нужен `touch-action: pan-y` (на body `touch-action: none`).
+
+## Контракты App (Этап 4.4)
+- Один `Engine` на всё время жизни приложения. В лобби `engine.rendering = false` (кадр не рисуется, колбэки идут); в матче `true`.
+- `applyGraphics(g)` в App: `eng.setPreset` + `enemies/towers.setShadows` + `vfx.setParticleScale`; вызывается из Настроек через `Lobby.onGraphicsChange`. Пресет читается из `presetRef` при сборке сцены матча.
+- Счётчик FPS/Backend/DC показывается только в матче и только если `metaStore.showFps`.
+- `Lobby.canPlay = ready` (движок инициализирован); `Lobby.extra` = `<InstallCard/>` (beforeinstallprompt на Android, подсказка Safari на iOS; скрытие хранится в ключе `ttd_install_dismissed`).
