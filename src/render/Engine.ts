@@ -5,8 +5,8 @@ import { SkyDome, type SkyPreset } from './SkyDome';
 
 export type GraphicsPreset = 'high' | 'medium' | 'low';
 export type FrameCallback = (dt: number, elapsed: number) => void;
-/** Пресеты освещения сцены: дневной (лобби), неоновый (Neon City), индустриальный (Reactor HQ). */
-export type LightingPreset = 'day' | 'neon' | 'industrial';
+/** Пресеты освещения сцены: дневной (лобби, Reactor HQ), закатный (Neon City), неоновый ночной и индустриальный. */
+export type LightingPreset = 'day' | 'sunset' | 'neon' | 'industrial';
 
 interface LightingConfig {
   background: number;
@@ -34,6 +34,18 @@ const LIGHTING: Record<LightingPreset, LightingConfig> = {
     exposure: 1.0,
     envIntensity: 0.75,
     sky: 'day',
+  },
+  sunset: {
+    background: 0xffb27a,
+    hemiSky: 0xffd2b8,
+    hemiGround: 0x4a3a6a,
+    hemiIntensity: 1.3,
+    sunColor: 0xffd0a0,
+    sunIntensity: 2.8,
+    sunOffset: [-24, 24, 18],
+    exposure: 1.0,
+    envIntensity: 0.6,
+    sky: 'dusk',
   },
   neon: {
     background: 0x0b0620,

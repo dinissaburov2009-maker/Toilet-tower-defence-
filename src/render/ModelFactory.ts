@@ -200,15 +200,30 @@ function humanoid(c: Ctx, o: Hum): void {
   for (const sx of [-1, 1]) {
     c.body.add(box(0.26 * b, 0.9, 0.3 * b), leg, sx * 0.2 * b, 0.45, 0);
     c.body.add(box(0.3 * b, 0.14, 0.46 * b), M_DARK, sx * 0.2 * b, 0.07, 0.06);
+    // щитки на голенях и наколенники
+    c.body.add(box(0.31 * b, 0.34, 0.34 * b), M_METAL, sx * 0.2 * b, 0.34, 0.02);
+    c.body.add(box(0.2 * b, 0.05, 0.05), glowMat(o.trim, 2.2), sx * 0.2 * b, 0.46, 0.2 * b);
+    c.body.add(box(0.28 * b, 0.14, 0.3 * b), M_DARK, sx * 0.2 * b, 0.76, 0.03);
   }
   c.body.add(box(0.92 * b, 0.86, 0.5 * b), suit, 0, 1.33, 0);
   c.body.add(box(0.96 * b, 0.09, 0.54 * b), M_DARK, 0, 0.95, 0);
   c.body.add(box(0.08, 0.7, 0.03), glowMat(o.trim, 2), 0, 1.33, 0.26 * b);
   c.body.add(box(0.22, 0.14, 0.22), M_DARK, 0, 1.82, 0);
+  // жилет: нагрудная пластина, лямки, подсумки и кабели к голове
+  c.body.add(box(0.74 * b, 0.5, 0.07), M_DARK, 0, 1.42, 0.27 * b);
+  c.body.add(box(0.74 * b, 0.46, 0.07), M_DARK, 0, 1.42, -0.27 * b);
+  for (const sx of [-1, 1]) {
+    c.body.add(box(0.1, 0.62, 0.55 * b), M_DARK, sx * 0.3 * b, 1.4, 0);
+    c.body.add(box(0.16, 0.18, 0.1), M_METAL, sx * 0.24 * b, 1.05, 0.3 * b);
+    c.body.add(cyl(0.025, 0.025, 0.46, 6), M_DARK, sx * 0.1, 1.98, -0.12, -0.35, 0, sx * 0.12);
+  }
+  c.body.add(box(0.5 * b, 0.1, 0.06), glowMat(o.trim, 2.4), 0, 1.62, 0.31 * b);
   if (o.coat) c.body.add(box(0.98 * b, 0.55, 0.56 * b), suit, 0, 0.72, 0);
   const ax = 0.46 * b + 0.13;
   for (const sx of [-1, 1]) {
     const fwd = arms === 'both' || (arms === 'right' && sx > 0);
+    c.body.add(box(0.34 * b, 0.14, 0.34 * b), M_METAL, sx * ax, 1.76, 0);
+    c.body.add(box(0.36 * b, 0.04, 0.36 * b), glowMat(o.trim, 2.2), sx * ax, 1.84, 0);
     if (fwd) {
       c.body.add(box(0.22 * b, 0.7, 0.24 * b), suit, sx * ax, 1.5, 0.38, HP);
       c.body.add(box(0.2, 0.2, 0.2), M_DARK, sx * ax, 1.5, 0.8);
@@ -224,6 +239,10 @@ function cameraHead(c: Ctx, lens: number, s = 1, y = 2.17): THREE.Mesh {
   c.body.add(box(0.3 * s, 0.12 * s, 0.3 * s), M_METAL, 0, y + 0.37 * s, -0.1 * s);
   c.body.add(cyl(0.22 * s, 0.27 * s, 0.26 * s, 16), M_METAL, 0, y, 0.44 * s, HP);
   c.body.add(sph(0.05, 6, 4), glowMat(0xff3030, 3), 0.28 * s, y + 0.2 * s, 0.34 * s);
+  c.body.add(cyl(0.27 * s, 0.31 * s, 0.1 * s, 16), M_DARK, 0, y, 0.6 * s, HP);
+  c.body.add(cyl(0.02, 0.02, 0.5 * s, 6), M_METAL, -0.3 * s, y + 0.5 * s, -0.15 * s);
+  c.body.add(sph(0.05, 6, 4), glowMat(0x4dff9a, 3), -0.3 * s, y + 0.76 * s, -0.15 * s);
+  c.body.add(box(0.06, 0.34 * s, 0.4 * s), M_DARK, 0.4 * s, y - 0.05 * s, 0);
   const glass = c.part(cyl(0.18 * s, 0.18 * s, 0.06, 16), glowMat(lens, 3.6), 0, y, 0.58 * s, HP);
   c.pulse(glass, 0.07, 4);
   return glass;

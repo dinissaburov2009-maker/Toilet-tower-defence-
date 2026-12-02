@@ -376,7 +376,8 @@ export class VfxPool {
       const e = evs[i];
       switch (e.kind) {
         case EV.Shot:
-          this.burst(e.w === PK.Rocket ? P_FIRE : P_GOLD, e.x, 1.6, e.z, 3, 2.5, 0.22, 0.16);
+          this.burst(e.w === PK.Rocket ? P_FIRE : P_GOLD, e.x, 1.6, e.z, 6, 3.4, 0.28, 0.2);
+          this.ring(e.x, e.z, 0.9, e.w === PK.Rocket ? 0xff8a2a : 0xffe27a, 0.16, 3);
           break;
         case EV.Pulse:
           this.ring(e.x, e.z, e.v, 0x4de1ff, 0.55, 3);
@@ -388,7 +389,9 @@ export class VfxPool {
         }
         case EV.Explosion:
           this.ring(e.x, e.z, e.v * 1.15, 0xff8a2a, 0.4, 4);
-          this.burst(P_FIRE, e.x, 0.6, e.z, 14, 4 + e.v, 0.5, 0.3);
+          this.ring(e.x, e.z, e.v * 0.6, 0xffe27a, 0.28, 5);
+          this.burst(P_FIRE, e.x, 0.6, e.z, 22, 5 + e.v, 0.6, 0.34);
+          this.burst(P_GOLD, e.x, 0.9, e.z, 10, 7 + e.v, 0.45, 0.16);
           break;
         case EV.Hit:
           if (this.hitBudget > 0 && e.v >= 1) {
@@ -398,7 +401,7 @@ export class VfxPool {
           this.burst(P_CYAN, e.x, 0.9, e.z, 2, 2, 0.25, 0.1);
           break;
         case EV.Kill:
-          this.burst(P_PINK, e.x, 0.8, e.z, e.w > 0 ? 40 : 8, e.w > 0 ? 7 : 3.5, 0.6, 0.2);
+          this.burst(P_PINK, e.x, 0.8, e.z, e.w > 0 ? 60 : 12, e.w > 0 ? 8 : 4.2, 0.7, 0.22);
           if (e.w > 0) this.ring(e.x, e.z, 7, 0xffd54a, 0.9, 4);
           break;
         case EV.Leak:

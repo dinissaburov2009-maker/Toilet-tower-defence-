@@ -28,6 +28,9 @@ const _pos = new THREE.Vector3();
 const _scl = new THREE.Vector3();
 const _quat = new THREE.Quaternion();
 const _up = new THREE.Vector3(0, 1, 0);
+const _fwd = new THREE.Vector3(0, 0, 1);
+const _right = new THREE.Vector3(1, 0, 0);
+const _qTilt = new THREE.Quaternion();
 const _col = new THREE.Color();
 
 /**
@@ -95,13 +98,23 @@ export class EnemyRenderer {
       const x = e.px + (e.x - e.px) * a;
       const z = e.pz + (e.z - e.pz) * a;
       const def = ENEMIES[e.typeId];
-      const bobAmp = def.scale > 1.5 ? 0.04 : 0.1;
-      const bob = Math.abs(Math.sin(elapsed * 7 + e.uid)) * bobAmp;
+      const big = def.scale > 1.5;
+      const bobAmp = big ? 0.04 : 0.1;
+      const ph = elapsed * (big ? 4.5 : 8) + e.uid * 1.7;
+      const bob = Math.abs(Math.sin(ph)) * bobAmp;
       const pop = e.dist < 1.5 ? 0.3 + e.dist * 0.467 : 1; // «выпрыгивает» из портала
       const s = def.scale * pop;
 
+      // переваливание: крен с боку на бок + лёгкий наклон вперёд в такт шагу; рывок (dash) наклоняет сильнее
+      const roll = Math.sin(ph) * (big ? 0.05 : 0.11);
+      const pitch = (e.dashing ? 0.28 : 0.05) + Math.cos(ph * 2) * 0.03;
+
       _pos.set(x, this.heightAt(x, z) + bob, z);
       _quat.setFromAxisAngle(_up, e.heading);
+      _qTilt.setFromAxisAngle(_fwd, roll);
+      _quat.multiply(_qTilt);
+      _qTilt.setFromAxisAngle(_right, pitch);
+      _quat.multiply(_qTilt);
       _scl.set(s, s, s);
       _mat.compose(_pos, _quat, _scl);
 
@@ -117,6 +130,13 @@ export class EnemyRenderer {
         r = 1.2;
         g *= 0.65;
         b *= 0.4;
+      }
+      if (e.hitFlash > 0) {
+        // короткая яркая вспышка при получении урона
+        const f = 1 + e.hitFlash * 2.2;
+        r = r * f + e.hitFlash * 0.5;
+        g = g * f + e.hitFlash * 0.5;
+        b = b * f + e.hitFlash * 0.5;
       }
       _col.setRGB(r, g, b);
 
