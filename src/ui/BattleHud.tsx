@@ -4,6 +4,8 @@ import type { SimSpeed } from '../core/Simulation';
 import { sound } from '../audio/SoundEngine';
 import { useMatchStore } from '../store/matchStore';
 import { TowerInspector } from './TowerInspector';
+import { UnitIcon } from './Portrait';
+import './battle.css';
 
 const fmt = (n: number): string => {
   if (n >= 100000) return `${Math.round(n / 1000)}k`;
@@ -31,6 +33,8 @@ export function BattleHud() {
   const loadout = useMatchStore((s) => s.loadout);
   const counts = useMatchStore((s) => s.counts);
   const placing = useMatchStore((s) => s.placing);
+  const camMode = useMatchStore((s) => s.camMode);
+  const toggleCamMode = useMatchStore((s) => s.toggleCamMode);
   const outcome = useMatchStore((s) => s.outcome);
   const startPlacing = useMatchStore((s) => s.startPlacing);
   const cancelPlacing = useMatchStore((s) => s.cancelPlacing);
@@ -93,13 +97,23 @@ export function BattleHud() {
         </div>
 
         <div className="bh-row bh-tools">
-          <button className="bh-btn" onClick={onSpeed} aria-label="Скорость">
+          <button
+            className={`cx-btn ${camMode === 'char' ? 'green' : 'purple'} bh-cam`}
+            onClick={() => {
+              ui();
+              toggleCamMode();
+            }}
+            aria-label="Переключить камеру"
+          >
+            {camMode === 'char' ? '👤 Персонаж' : '🦅 Обзор'}
+          </button>
+          <button className="cx-btn blue bh-sq" onClick={onSpeed} aria-label="Скорость">
             x{speed}
           </button>
-          <button className={`bh-btn ${autoSkip ? 'on' : ''}`} onClick={() => { ui(); toggleAutoSkip(); }} aria-label="Авто-старт волн">
+          <button className={`cx-btn ${autoSkip ? 'green' : 'gray'} bh-sq`} onClick={() => { ui(); toggleAutoSkip(); }} aria-label="Авто-старт волн">
             Auto
           </button>
-          <button className="bh-btn" onClick={() => { ui(); togglePause(); }} aria-label="Пауза">
+          <button className="cx-btn orange bh-sq" onClick={() => { ui(); togglePause(); }} aria-label="Пауза">
             {paused ? '▶' : '❚❚'}
           </button>
         </div>
@@ -114,26 +128,26 @@ export function BattleHud() {
         )}
       </div>
 
-      <div className="bh-bottom">
+      <div className={`bh-bottom ${camMode === 'char' ? 'char' : 'view'}`}>
         <TowerInspector />
 
         {placing && (
           <div className="bh-place">
-            <span>Тапни по карте, чтобы поставить · {UNITS[placing].name}</span>
-            <button className="bh-btn" onClick={() => { ui(); cancelPlacing(); }}>
+            <span>Тапни по земле, чтобы поставить · {UNITS[placing].name}</span>
+            <button className="cx-btn red bh-sq" onClick={() => { ui(); cancelPlacing(); }}>
               Отмена
             </button>
           </div>
         )}
 
         {showWaveBtn && !placing && (
-          <button className="bh-wavebtn" onClick={onWave}>
+          <button className="cx-btn yellow bh-wavebtn" onClick={onWave}>
             ▶ Волна {wave + 1}
           </button>
         )}
 
         <div className="bh-slots">
-          {loadout.map((id) => {
+          {loadout.map((id, i) => {
             const u = UNITS[id];
             const n = counts[id];
             const limited = u.limit > 0;
@@ -146,10 +160,12 @@ export function BattleHud() {
                 className={`bh-slot r-${u.rarity} ${placing === id ? 'on' : ''} ${poor ? 'poor' : ''}`}
                 disabled={off}
                 onClick={() => onSlot(id)}
+                aria-label={`${u.name}, слот ${i + 1}`}
               >
-                <span className="bh-slot-name">{u.name}</span>
+                <span className="bh-slot-n">{i + 1}</span>
+                <UnitIcon id={id} size={44} />
                 <span className="bh-slot-cost">
-                  💰{fmt(u.placeCost)}
+                  ${fmt(u.placeCost)}
                   {limited && <i> {n}/{u.limit}</i>}
                 </span>
               </button>
@@ -161,11 +177,11 @@ export function BattleHud() {
       {paused && playing && !outcome && (
         <div className="bh-modal">
           <div className="bh-card">
-            <h2>Пауза</h2>
-            <button className="bh-big" onClick={() => { ui(); togglePause(); }}>
+            <h2 className="cx-title">Пауза</h2>
+            <button className="cx-btn green bh-big" onClick={() => { ui(); togglePause(); }}>
               Продолжить
             </button>
-            <button className="bh-big danger" onClick={() => { ui(); quit(); }}>
+            <button className="cx-btn red bh-big" onClick={() => { ui(); quit(); }}>
               {difficulty === 'endless' ? 'Завершить и забрать награду' : 'Сдаться'}
             </button>
           </div>
@@ -175,7 +191,7 @@ export function BattleHud() {
       {outcome && (
         <div className="bh-modal">
           <div className={`bh-card ${outcome.won ? 'win' : 'lose'}`}>
-            <h2>{outcome.won ? 'Победа!' : outcome.abandoned ? 'Матч завершён' : 'Поражение'}</h2>
+            <h2 className="cx-title">{outcome.won ? 'Победа!' : outcome.abandoned ? 'Матч завершён' : 'Поражение'}</h2>
             <p className="bh-sub">Волна {outcome.wave}</p>
             <div className="bh-rewards">
               <span>🪙 +{outcome.coins}</span>
@@ -183,10 +199,10 @@ export function BattleHud() {
             </div>
             {outcome.newBestWave && <p className="bh-note">Новый рекорд Endless!</p>}
             {outcome.unlockedMap && <p className="bh-note">Открыта карта: {MAPS[outcome.unlockedMap].name}</p>}
-            <button className="bh-big" onClick={restart}>
+            <button className="cx-btn blue bh-big" onClick={restart}>
               Заново
             </button>
-            <button className="bh-big ghost" onClick={() => { ui(); leave(); }}>
+            <button className="cx-btn gray bh-big" onClick={() => { ui(); leave(); }}>
               Выйти
             </button>
           </div>

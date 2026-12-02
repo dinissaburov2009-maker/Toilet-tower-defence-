@@ -2,6 +2,7 @@ import type { TargetMode } from '../core/types';
 import { UNITS } from '../core/data/units';
 import { useMatchStore, type TowerStatsView } from '../store/matchStore';
 import { sound } from '../audio/SoundEngine';
+import { UnitIcon } from './Portrait';
 
 const MODES: { id: TargetMode; label: string }[] = [
   { id: 'first', label: 'Первый' },
@@ -79,6 +80,7 @@ export function TowerInspector() {
   return (
     <div className={`ti r-${unit.rarity}`}>
       <div className="ti-head">
+        <UnitIcon id={t.unitId} size={42} />
         <div className="ti-title">
           <b>{t.name}</b>
           <span className="ti-lvl">
@@ -86,7 +88,7 @@ export function TowerInspector() {
           </span>
           {t.stunned && <span className="ti-stun">⚡ оглушена</span>}
         </div>
-        <button className="ti-x" aria-label="Закрыть" onClick={() => selectTower(null)}>
+        <button className="cx-btn red ti-x" aria-label="Закрыть" onClick={() => selectTower(null)}>
           ✕
         </button>
       </div>
@@ -118,10 +120,10 @@ export function TowerInspector() {
       )}
 
       <div className="ti-actions">
-        <button className="ti-btn up" disabled={!t.canUpgrade} onClick={onUpgrade}>
+        <button className="cx-btn green ti-btn up" disabled={!t.canUpgrade} onClick={onUpgrade}>
           {t.upCost < 0 ? 'MAX' : `Улучшить 💰${fmt(t.upCost)}`}
         </button>
-        <button className="ti-btn sell" onClick={onSell}>
+        <button className="cx-btn red ti-btn sell" onClick={onSell}>
           Продать 💰{fmt(t.sellValue)}
         </button>
       </div>

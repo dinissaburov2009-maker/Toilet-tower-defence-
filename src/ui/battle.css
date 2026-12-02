@@ -1,0 +1,186 @@
+/* ══════════ ЭТАП 4: боевой HUD и инспектор башни в стиле Roblox Comic ══════════
+   Переопределяет базовые .bh-* / .ti-* из index.css (специфичность `.bh ...` выше).
+   Кнопки берут глянец из comic.css (.cx-btn + цвет). */
+
+.bh {
+  --stroke: -2px -2px 0 var(--ink), 2px -2px 0 var(--ink), -2px 2px 0 var(--ink), 2px 2px 0 var(--ink), 0 3px 0 var(--ink);
+}
+
+/* ── верхние плашки ── */
+.bh .bh-chip {
+  background: linear-gradient(180deg, rgba(58, 104, 214, 0.95), rgba(24, 48, 128, 0.95));
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  color: #fff;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45), inset 0 0 0 2px rgba(255, 255, 255, 0.22);
+}
+.bh .bh-wave small { opacity: 0.9; text-shadow: 0 1px 0 var(--ink); }
+.bh .bh-wave b { font-family: 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif; font-weight: 900; text-shadow: var(--stroke); }
+.bh .bh-cash {
+  font-family: 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif;
+  font-weight: 900;
+  color: #ffe85a;
+  text-shadow: var(--stroke);
+}
+.bh .bh-hp {
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  background: rgba(10, 12, 30, 0.82);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
+}
+.bh .bh-hp-fill { background: linear-gradient(180deg, #8dff7a, #1fae3a); }
+.bh .bh-hp.low .bh-hp-fill { background: linear-gradient(180deg, #ff7a7a, #d12a2a); }
+.bh .bh-hp span { font-family: 'Arial Rounded MT Bold', system-ui, sans-serif; font-weight: 900; color: #fff; text-shadow: var(--stroke); }
+
+/* ── кнопки справа сверху: камера / скорость / авто / пауза ── */
+.bh .bh-tools { flex-wrap: wrap; gap: 6px; }
+.bh .cx-btn.bh-cam { padding: 0 12px; min-height: 46px; font-size: 14px; }
+.bh .cx-btn.bh-sq { min-width: 50px; min-height: 46px; padding: 0 10px; font-size: 14px; }
+
+.bh .bh-boss {
+  background: linear-gradient(180deg, rgba(120, 30, 40, 0.95), rgba(60, 10, 24, 0.95));
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  color: #fff;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
+  text-shadow: 0 1px 0 var(--ink);
+}
+.bh .bh-boss-bar { border: 2px solid var(--ink); background: rgba(0, 0, 0, 0.5); }
+
+/* ── подсказка установки и кнопка волны ── */
+.bh .bh-place {
+  background: linear-gradient(180deg, rgba(58, 104, 214, 0.95), rgba(24, 48, 128, 0.95));
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  color: #fff;
+  font-weight: 800;
+  text-shadow: 0 1px 0 var(--ink);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
+}
+.bh .cx-btn.bh-wavebtn {
+  align-self: flex-end;
+  min-height: 52px;
+  padding: 0 22px;
+  font-size: 16px;
+  color: #fff !important;
+  background: linear-gradient(180deg, var(--c1), var(--c2));
+}
+
+/* ── слоты 1–5 с 3D-портретами ── */
+.bh .bh-slots { justify-content: center; gap: 6px; }
+.bh .bh-slot {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 76px;
+  min-height: 78px;
+  padding: 4px 0 3px;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rc, #5a6483) 70%, #fff), color-mix(in srgb, var(--rc, #5a6483) 85%, #000));
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.5), inset 0 0 0 2px rgba(255, 255, 255, 0.3);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  color: #fff;
+  font-family: 'Arial Rounded MT Bold', system-ui, sans-serif;
+  transition: transform 0.08s;
+}
+.bh .bh-slot .pt-plate { border-width: 2px; box-shadow: none; }
+.bh .bh-slot-n {
+  position: absolute;
+  top: 1px;
+  left: 6px;
+  z-index: 1;
+  font: 900 11px/1 system-ui;
+  color: #fff;
+  text-shadow: 0 1px 0 #000, 1px 0 0 #000, -1px 0 0 #000, 0 -1px 0 #000;
+}
+.bh .bh-slot-cost {
+  font: 900 12px/1 'Arial Rounded MT Bold', system-ui, sans-serif;
+  color: #ffe85a;
+  text-shadow: -1px -1px 0 var(--ink), 1px -1px 0 var(--ink), -1px 1px 0 var(--ink), 1px 1px 0 var(--ink);
+}
+.bh .bh-slot-cost i { color: #fff; opacity: 1; }
+.bh .bh-slot.poor { opacity: 1; filter: saturate(0.5) brightness(0.8); }
+.bh .bh-slot.poor .bh-slot-cost { color: #ff9a9a; }
+.bh .bh-slot.on { background: linear-gradient(180deg, color-mix(in srgb, var(--rc, #5a6483) 70%, #fff), color-mix(in srgb, var(--rc, #5a6483) 85%, #000)); color: #fff; transform: translateY(-8px); box-shadow: 0 0 0 3px #fff, 0 6px 0 rgba(0, 0, 0, 0.5); }
+.bh .bh-slot.on .bh-slot-cost { color: #ffe85a; }
+.bh .bh-slot:active { transform: translateY(2px); }
+.bh .bh-slot:disabled { opacity: 0.4; }
+
+/* ── раскладка низа: в режиме «Персонаж» не перекрываем джойстик и кнопку прыжка ── */
+@media (orientation: portrait) {
+  .bh .bh-bottom.char { bottom: calc(var(--sab) + 172px); }
+}
+@media (orientation: landscape) {
+  .bh .bh-bottom.char {
+    left: calc(var(--sal) + 172px);
+    right: calc(var(--sar) + 132px);
+  }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  .bh .bh-bottom.char {
+    left: calc(var(--sal) + 144px);
+    right: calc(var(--sar) + 108px);
+    bottom: calc(var(--sab) + 6px);
+  }
+  .bh .bh-slot { min-height: 64px; }
+  .bh .bh-slot .pt-plate { width: 36px !important; height: 36px !important; }
+}
+
+/* ── инспектор башни ── */
+.bh .ti {
+  background: linear-gradient(180deg, rgba(40, 84, 190, 0.96), rgba(18, 38, 112, 0.96));
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  color: #fff;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.5), inset 0 0 0 2px rgba(255, 255, 255, 0.2), 0 0 0 2px var(--rc, transparent);
+}
+.bh .ti-head { gap: 8px; justify-content: flex-start; }
+.bh .ti-title { flex: 1; min-width: 0; }
+.bh .ti-title b { font-family: 'Arial Rounded MT Bold', system-ui, sans-serif; font-weight: 900; text-shadow: var(--stroke); }
+.bh .ti-lvl { color: #ffe85a; font-weight: 900; text-shadow: 0 1px 0 var(--ink); }
+.bh .ti-k { opacity: 0.85; }
+.bh .ti-v em { color: #8dff9a; }
+.bh .cx-btn.ti-x { min-width: 40px; min-height: 40px; padding: 0; font-size: 15px; border-radius: 12px; background: linear-gradient(180deg, var(--c1), var(--c2)); color: #fff; }
+.bh .ti-mode {
+  min-height: 40px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: linear-gradient(180deg, #4a5aa0, #2a366e);
+  color: #fff;
+  font-weight: 900;
+  text-shadow: 0 1px 0 var(--ink);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+}
+.bh .ti-mode.on { background: linear-gradient(180deg, #ffe45c, #f0a416); color: #3a2300; text-shadow: none; }
+.bh .cx-btn.ti-btn { flex: 1; min-height: 50px; font-size: 14px; background: linear-gradient(180deg, var(--c1), var(--c2)); color: #fff; }
+.bh .cx-btn.ti-btn:disabled { filter: grayscale(0.85) brightness(0.8); opacity: 1; }
+
+/* ── окна паузы и итогов ── */
+.bh .bh-modal { background: rgba(4, 8, 30, 0.7); }
+.bh .bh-card {
+  width: min(360px, 100%);
+  background: linear-gradient(180deg, #3b86f0, #1f55c4);
+  border: 4px solid var(--ink);
+  border-radius: 22px;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.5), inset 0 0 0 3px rgba(255, 255, 255, 0.25);
+  color: #fff;
+}
+.bh .bh-card.win { border-color: var(--ink); box-shadow: 0 0 0 4px #ffc83d, 0 6px 0 rgba(0, 0, 0, 0.5), inset 0 0 0 3px rgba(255, 255, 255, 0.25); }
+.bh .bh-card.lose { background: linear-gradient(180deg, #d85a6a, #8a1f35); }
+.bh .bh-card h2.cx-title { font-size: 28px; }
+.bh .bh-sub { opacity: 1; text-shadow: 0 1px 0 var(--ink); }
+.bh .bh-rewards { text-shadow: var(--stroke); }
+.bh .bh-note { color: #ffe85a; text-shadow: 0 1px 0 var(--ink); }
+.bh .cx-btn.bh-big {
+  min-height: 54px;
+  font-size: 17px;
+  width: 100%;
+  border: 3px solid var(--ink);
+  color: #fff !important;
+  background: linear-gradient(180deg, var(--c1), var(--c2));
+}
