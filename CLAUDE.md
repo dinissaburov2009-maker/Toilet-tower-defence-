@@ -42,16 +42,16 @@
 - [ ] Этап 4 — store/ + UI + App.tsx
   - [x] 4.1 store/{storage,metaStore,matchStore}.ts (+ debug.ts читает флаг eruda через StorageAdapter)
   - [x] 4.2 ui/BattleHud.tsx + ui/TowerInspector.tsx; App.tsx теперь читает матч из matchStore (отладочное меню слева — временное)
-  - [x] 4.3 ui/{common.tsx,Lobby.tsx,SummonModal.tsx,InventoryModal.tsx,SettingsModal.tsx} + стили .lb-/.sm-/.iv-/.st-/.rw- в index.css (в App пока НЕ подключены)
+  - [x] 4.3 ui/{common.tsx,SummonModal.tsx,SettingsModal.tsx} (Lobby.tsx и InventoryModal.tsx удалены в Этапе 3C) + стили .lb-/.sm-/.st- в index.css
   - [x] 4.4 финальный App.tsx (роутер Lobby <-> Battle по matchStore.sim), ui/InstallCard.tsx (PWA), Engine.rendering, адаптив 375px, .dbg-меню удалено
   - [ ] ФИНАЛ: проверка eruda (?debug=1), чистая сборка на Actions, правки по итогам теста на телефоне
 - Апгрейд до уровня Roblox TTD (мастер-промпт `prompt_upgrade_master.txt`):
   - [x] Этап 1 — SkyDome, PlayerRig, PlayerController, TouchControls, освещение/IBL/тени в Engine, базовая 3D-площадь лобби (`LobbyMapBuilder`) (код написан; `tsc`/`build` ещё НЕ прогонялись — нужен запуск в Actions/Codespaces)
   - [x] Этап 2 — 3D-площадь лобби: `LobbyMapBuilder` (сцена Summon + табло шансов, 3 платформы Matchmaking с билбордами, арки AFK/Trading, здания, тротуары, газоны), триггеры зон в `App`, `ui/ZoneModals.tsx` + `ui/zones.css` (код написан; `tsc`/`build` ещё НЕ прогонялись)
-  - [ ] Этап 3 — PortraitRenderer + Roblox Comic UI (делится на 3 части):
+  - [x] Этап 3 — PortraitRenderer + Roblox Comic UI (делится на 3 части; код написан, `tsc`/`build` НЕ прогонялись):
     - [x] 3A — `PortraitRenderer`, `Portrait.tsx`, `comic.css`, `icons.tsx`, `rank.ts`, `LobbyHud.tsx`, подключение в `App` (код написан; `tsc`/`build` НЕ прогонялись)
     - [x] 3B — `YourUnitsModal` + новый `SummonModal` + ящики/продажа в `metaStore` (код написан; `tsc`/`build` НЕ прогонялись)
-    - [ ] 3C — `IndexModal`, `ShopModal`, `QuestsModal`; убрать эмодзи `UNIT_ICON` из `common.tsx` и 2D-`Lobby`
+    - [x] 3C — `IndexModal`, `ShopModal`, `QuestsModal`, `CrateReveal`, `core/data/quests.ts`; эмодзи `UNIT_ICON`, 2D-`Lobby` и `InventoryModal` удалены; в `metaStore`: статистика, квесты, бустеры, Titan/Spider Crate (код написан; `tsc`/`build` НЕ прогонялись)
   - [ ] Этап 4 — персонаж в бою, переключатель камеры, графика карт/моделей
   - [ ] Этап 5 — metaStore v2 (инстансы юнитов, XP/ранг, бустеры, квесты)
 
@@ -96,17 +96,17 @@
 - Колода матча берётся из метапрофиля (`metaStore.loadout`); новых юнитов открывает Summon.
 
 ## Контракты ui/ лобби (Этап 4.3)
-- `ui/common.tsx`: `Modal` (title/onClose/wide/lockBackdrop), `RARITIES`, `RARITY_NAMES`, `UNIT_ICON` (эмодзи), `ATTACK_NAMES`, `unitStatLines(id, level)`, `fmtNum`, `uiClick`.
-- `<Lobby onGraphicsChange?(g)/>` — полноэкранный оверлей (z-index 20). «ИГРАТЬ» вызывает `matchStore.startMatch(map, diff)`; роутер в App (4.4) переключает экран по `matchStore.sim !== null`.
-- `RewardsModal` (ежедневная награда + промокоды) живёт внутри Lobby.tsx.
+- `ui/common.tsx`: `Modal` (title/onClose/wide/lockBackdrop), `RARITIES`, `RARITY_NAMES`, `ATTACK_NAMES`, `unitStatLines(id, level)`, `fmtNum`, `dec`, `uiClick`. (`UNIT_ICON` удалён в 3C — везде `UnitIcon`/`EnemyIcon` из `ui/Portrait.tsx`.)
+- 2D-`Lobby` удалён в Этапе 3C: лобби = 3D-площадь + `LobbyHud`; «ИГРАТЬ» заменили платформы Matchmaking, окно Matchmaking в HUD и `MatchModal`; все вызывают `matchStore.startMatch(map, diff)`.
+- Ежедневная награда и промокоды теперь в `ShopModal` (вкладка Daily).
 - `SettingsModal` пишет в metaStore (graphics/volume/muted/showFps), звук применяет сам (`sound.setVolume/setMuted`); пресет графики на живой движок применяет App через `onGraphicsChange`. `showFps` читает App (4.4).
 - Тексты ввода (`.rw-input`) требуют `user-select: text` — на body стоит `user-select: none`; прокручиваемым зонам нужен `touch-action: pan-y` (на body `touch-action: none`).
 
 ## Контракты App (Этап 4.4)
 - Один `Engine` на всё время жизни приложения. `engine.rendering = true` ВСЕГДА (и в лобби, и в матче) — лобби теперь живая 3D-площадь (см. «Рендер-контракты (Этап 1 апгрейда)»).
-- `applyGraphics(g)` в App: `eng.setPreset` + `enemies/towers.setShadows` + `vfx.setParticleScale`; вызывается из Настроек через `Lobby.onGraphicsChange`. Пресет читается из `presetRef` при сборке сцены матча.
+- `applyGraphics(g)` в App: `eng.setPreset` + `enemies/towers.setShadows` + `vfx.setParticleScale`; вызывается из Настроек через `LobbyHud.onGraphicsChange`. Пресет читается из `presetRef` при сборке сцены матча.
 - Счётчик FPS/Backend/DC показывается только в матче и только если `metaStore.showFps`.
-- `Lobby.canPlay = ready` (движок инициализирован); `Lobby.extra` = `<InstallCard/>` (beforeinstallprompt на Android, подсказка Safari на iOS; скрытие хранится в ключе `ttd_install_dismissed`).
+- `InstallCard` (beforeinstallprompt на Android, подсказка Safari на iOS; скрытие — ключ `ttd_install_dismissed`) теперь показывается вверху `SettingsModal`; событие `beforeinstallprompt` ловится на уровне модуля `InstallCard.tsx`, поэтому не теряется, пока окно Настроек закрыто.
 
 ## Рендер-контракты (Этап 1 апгрейда)
 - `render/SkyDome.ts`: `new SkyDome(radius=300)`; `root` (купол `MeshBasicNodeMaterial` с TSL-градиентом + солнечный диск; облака — один `InstancedMesh`), `setPreset('day'|'dusk'|'neon')`, `setSunDirection(x,y,z)`, `follow(camera)` + `update(dt)` каждый кадр (делает Engine), `bakeEnvironment(renderer)` — PMREM IBL из купола ОДИН раз (через `fromSceneAsync`). Небо не пишет в emissive, блум его не засвечивает.
@@ -116,7 +116,7 @@
 - `TouchCamera` и `PlayerController` висят на одном canvas; активный выбирается флагами: лобби — `cam.enabled=false` + `player.setActive(true)`, бой (пока) — наоборот.
 - `ui/TouchControls.tsx`: `<TouchControls onMove(x,y) onJump hidden?/>` — джойстик слева снизу (свой `pointerId`, knob двигается через ref без перерисовок) и кнопка прыжка справа снизу (`onPointerDown`). Стили `.tc-*` в `src/index.css`.
 - `render/LobbyMapBuilder.ts` (Этап 2): `buildLobby()` -> `{ root, heightAt, colliders, spawn, bound, zones, setActiveZone, update, dispose }`. Площадь 88×88 (`SIZE`), мир ограничен `bound`. Статика слита через `GeoBatch`. Зоны-триггеры (`LobbyZone {id, kind: summon|match|afk|trading, x,y,z,r, mapId?, endless?, exit?}`): `summon` (круг на сцене, запад), `match_neon` / `match_endless` / `match_reactor` (платформы-кабинки, север; у Endless `endless: true`, карту выбирает игрок), `afk` и `trading` (арки на востоке; у `afk` есть `exit` — точка телепорта при выходе). Билборды/табло — `CanvasTexture` + `MeshBasicNodeMaterial` (шансы берутся из `RARITY_CHANCE`, превью карт рисуются из `MAPS[id].path/bounds/blocked`). Здания (20 шт.) — окна арочные бирюзовые (`glowMat`), пирамидальные крыши; все объекты дают `ColliderBox`.
-- В лобби 2D-меню (`Lobby`) открывается кнопкой «☰ Меню» (`App.menuOpen`), «🏃 Площадь» возвращает на 3D-площадь; полный HUD лобби — Этап 3.
+- Лобби: HUD (`LobbyHud`) поверх 3D-площади; 2D-меню и «☰ Меню» удалены (3C).
 
 ## Контракты зон лобби (Этап 2)
 - `App` (эффект лобби) каждый кадр проверяет круги `lobby.zones` (XZ + |y - zone.y| < 1.6). Вход -> `enter(zone)`: `summon` -> `<SummonModal/>`, `match` -> `<MatchModal mapId endlessOnly/>`, `trading` -> `<TradingModal/>`, `afk` -> `afk=true` (HUD `<AfkHud/>`). Повторный триггер ТОЛЬКО после выхода из круга (гистерезис `r + 0.9`), поэтому закрытие окна внутри круга его не переоткрывает. Пока открыто окно зоны, `TouchControls` скрыты (`hidden`).
@@ -129,11 +129,22 @@
 - `ui/comic.css` (импортируется из `common.tsx`): классы `.cx-btn` (+ `.blue/.green/.red/.yellow/.purple/.orange/.gray/.yr`), `.cx-sq` (квадратная кнопка меню), `.cx-x` (красная круглая «✕»), `.cx-title`, `.cx-pill`, `.cx-coin/.cx-gem`; переопределяет `.lb-modal .lb-card` (синий комикс-узор), поэтому ВСЕ `Modal` из `common.tsx` уже в новом стиле. Обводка текста — многослойный `text-shadow` (одинаково в Safari/Chrome).
 - `ui/icons.tsx`: векторные иконки HUD (`IconUnits/Shop/Trading/Quests/Gear/Scroll/Globe`).
 - `ui/rank.ts`: ВРЕМЕННЫЙ ранг по `cleared`/`bestEndless`/`owned` (`computeRank`, `RANKS`). В Этапе 5 заменяется настоящим XP из `metaStore v2`.
-- `ui/LobbyHud.tsx`: `<LobbyHud canPlay onGraphicsChange onOpenMenu onBusy />`. Сверху слева Settings / Update Log / Matchmaking (быстрый выбор карты+сложности со стартом сразу), столбец Units / Shop / Trading / Quests, справа карточка ранга с кнопкой `i`, снизу валюта (Coins, Gems, кубки = пройденные карты) и 5 слотов колоды с 3D-портретами и ценой `$N`. Units -> `InventoryModal` (до 3B), Shop/Quests -> `onOpenMenu` (2D-`Lobby`, до 3C), Trading -> `TradingModal`. Красная точка на Quests = ежедневная награда доступна. `onBusy(true)` пока открыто любое окно HUD — `App` прячет джойстик.
+- `ui/LobbyHud.tsx`: `<LobbyHud canPlay onGraphicsChange onBusy />`. Сверху слева Settings / Update Log / Matchmaking (быстрый выбор карты+сложности со стартом сразу), столбец Units / Shop / Trading / Quests, справа карточка ранга с кнопкой `i`, снизу валюта (Coins, Gems, кубки = пройденные карты) и 5 слотов колоды с 3D-портретами и ценой `$N`. Units -> `YourUnitsModal`, Shop -> `ShopModal`, Quests -> `QuestsModal`, Trading -> `TradingModal`, Index открывается из Summon. Красная точка: на Shop — ежедневная награда доступна, на Quests — есть квест к получению (`useClaimableQuests`). `onBusy(true)` пока открыто любое окно HUD — `App` прячет джойстик.
 - `App.tsx`: кнопка «☰ Меню» удалена, вместо неё `LobbyHud` (скрывается, пока открыто окно зоны). На портрете HUD-низ поднят над джойстиком (`bottom: sab + 176px`), в альбомной ориентации стоит по центру между джойстиком и прыжком.
 
 ## Контракты Этапа 3B (Your Units + Summon)
 - `store/metaStore.ts` (всё ещё `ttd_profile_v1`): `CRATES: Record<'basic'|'mythic', {name, currency, cost, cost10, chance}>` — Basic Crate 100 Coins (обычные шансы), Mythic Crate 100 Gems (basic 10 / rare 25 / epic 38 / mythic 22 / godly 5); x10 = 900 (скидка 10%). `summon(count, rng?, crate = 'basic')` списывает нужную валюту, pity общий. `sellUnits(ids)` -> монеты (`sellPrice` = `DUPLICATE_COINS[rarity]`; стартовые и экипированные не продаются), `clearLoadout()`.
-- `ui/YourUnitsModal.tsx` (`<YourUnitsModal onClose onOpenSummon/>`): вкладки Units/Items, сетка `UnitIcon` (галочка = в колоде, закрытые — силуэт), карточка статов `Damage X → Y` (Lvl 1 → Lvl 5; Cooldown/DPS/Range, у Farm — Cash), Equip/Unequip, Sell Units (мульти-выбор + подтверждение), Unequip All, Search. Вкладка Items пока только описывает бустеры (Этап 5).
-- `ui/SummonModal.tsx` (`<SummonModal onClose onOpenIndex?/>`): 3 зоны (шансы выбранного ящика + pity / выбор ящика + Summon 1 / Summon 10 / Index! / Auto Sell), результат с 3D-портретами. Кнопка Index! появляется только если передан `onOpenIndex` (подключается в 3C). Auto Sell пока информационный (дубликаты и так продаются); переключатели по редкостям — с экземплярами в Этапе 5.
-- `ui/units.css` — стили `.yu-*` и `.sc-*`. `LobbyHud` теперь открывает `YourUnitsModal`; старый `InventoryModal` остался только в 2D-`Lobby` (удаляется в 3C).
+- `ui/YourUnitsModal.tsx` (`<YourUnitsModal onClose onOpenSummon/>`): вкладки Units/Items, сетка `UnitIcon` (галочка = в колоде, закрытые — силуэт), карточка статов `Damage X → Y` (Lvl 1 → Lvl 5; Cooldown/DPS/Range, у Farm — Cash), Equip/Unequip, Sell Units (мульти-выбор + подтверждение), Unequip All, Search. Вкладка Items: бустеры из запаса с кнопкой Activate (15 минут, таймер, повторная активация добавляет время).
+- `ui/SummonModal.tsx` (`<SummonModal onClose onOpenIndex?/>`): 3 зоны (шансы выбранного ящика + pity / выбор ящика + Summon 1 / Summon 10 / Index! / Auto Sell), результат с 3D-портретами. Кнопка Index! появляется только если передан `onOpenIndex` (LobbyHud и App передают). При активном 2x Luck шансы показываются пересчитанными (`luckChance`). Auto Sell пока информационный (дубликаты и так продаются); переключатели по редкостям — с экземплярами в Этапе 5.
+- `ui/units.css` — стили `.yu-*`, `.sc-*`, а с 3C ещё `.sh-*` (Shop) и `.qs-*` (Quests).
+
+
+## Контракты Этапа 3C (Index + Shop + Quests)
+- `core/data/quests.ts` (чистые данные): `QUESTS` (16 разовых квестов: убийства, пройденные волны, победы, призывы, волна Endless, коллекция), `QuestInput`, `questValue`, `isQuestDone`, типы `BoosterKind`/`QuestReward`. Награда: `coins`, `gems`, `xp` (очки ВРЕМЕННОГО ранга), `booster`.
+- `Simulation`: `kills`, `killsByType`; `result()` отдаёт `kills` и `killedTypes`. `matchStore.finalize` передаёт их в `metaStore.applyMatchResult(..., { kills, killedTypes })`, итоговые монеты берутся из ответа (учитывает 2x Coins).
+- `metaStore` (формат сохранения остаётся `ttd_profile_v1`, новые поля необязательные и чинятся в `sanitize`): `stats {kills, wavesCleared, wins, summons}`, `questsClaimed`, `rankXp`, `seenEnemies`, `boosters {coins, luck}` (в запасе), `boostUntil {coins, luck}` (мс, `Date.now()`). Действия: `buyBooster(kind, 'coins'|'gems', n)`, `activateBooster(kind)`, `isBoostActive(kind)`, `questInput()`, `isQuestClaimed(id)`, `claimQuest(id)`. `CrateKind = basic | mythic | spider | titan`; `summon(count: 1|3|10, rng, crate)`; `crateCost(def, count)` (x3 -5%, x10 -10%); `luckChance` (2x Luck удваивает шанс Epic+). 2x Coins удваивает монеты матча и AFK (`AfkHud`).
+- `ui/IndexModal.tsx` (`<IndexModal onClose/>`): вкладки Units/Enemies; юниты — силуэт, пока не открыты, но цена и статы видны; враги открываются первым убийством (`seenEnemies`), до этого «???».
+- `ui/ShopModal.tsx` (`<ShopModal onClose/>`): вкладки Crates (Titan Crate 400 Gems, Spider Crate 150 Gems; Buy 1/3/10, таблица шансов), Boosters (за Coins или Gems), Daily (ежедневная награда + промокоды PEAK2026/TITAN/SKIBIDI). Открытие ящиков — `ui/CrateReveal.tsx`.
+- `ui/QuestsModal.tsx` (`<QuestsModal onClose/>`, `useClaimableQuests()`): список с прогресс-барами, готовые вверху, `Claim`.
+- Index из зоны Summon: `App` держит `ZoneModal {kind:'index'}`, закрытие возвращает в Summon; в `LobbyHud` — `indexBack`.
+- Не реализовано до Этапа 5: экземпляры юнитов (дубликаты по-прежнему сразу превращаются в монеты), переключатели Auto Sell, настоящий XP/ранг, миграция `v1 -> v2`. Spider Crate назван по ТЗ, отдельного юнита-паука в игре нет (в основном Epic).
