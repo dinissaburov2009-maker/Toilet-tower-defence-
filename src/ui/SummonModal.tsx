@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { PITY_GODLY, PITY_MYTHIC, UNITS, unitsByRarity } from '../core/data/units';
 import type { Rarity } from '../core/types';
 import { sound } from '../audio/SoundEngine';
-import { CRATES, DUPLICATE_COINS, useMetaStore, type CrateKind, type SummonResult } from '../store/metaStore';
+import { CRATES, DUPLICATE_COINS, luckChance, useMetaStore, type CrateKind, type SummonResult } from '../store/metaStore';
 import { Modal, RARITIES, RARITY_NAMES, fmtNum, uiClick } from './common';
 import { UnitIcon } from './Portrait';
 import './units.css';
@@ -53,6 +53,7 @@ export function SummonModal({ onClose, onOpenIndex }: Props) {
   const gems = useMetaStore((s) => s.gems);
   const pity = useMetaStore((s) => s.pity);
   const summon = useMetaStore((s) => s.summon);
+  const luckUntil = useMetaStore((s) => s.boostUntil.luck);
 
   const [crate, setCrate] = useState<CrateKind>('basic');
   const [results, setResults] = useState<SummonResult[] | null>(null);
@@ -154,6 +155,8 @@ export function SummonModal({ onClose, onOpenIndex }: Props) {
 
   // ───────── основное окно ─────────
   const def = CRATES[crate];
+  const luckOn = luckUntil > Date.now();
+  const rates = luckOn ? luckChance(def.chance) : def.chance;
   const mythicLeft = Math.max(1, PITY_MYTHIC - pity.mythic);
   const godlyLeft = Math.max(1, PITY_GODLY - pity.godly);
 
@@ -174,11 +177,11 @@ export function SummonModal({ onClose, onOpenIndex }: Props) {
         <div className="sc-zones">
           {/* зона 1: шансы */}
           <div className="sc-zone">
-            <div className="lh-sec">Шансы — {def.name}</div>
+            <div className="lh-sec">Шансы — {def.name}{luckOn ? ' (2x Luck)' : ''}</div>
             {RARITIES.map((r) => (
               <div key={r} className={`sc-rate r-${r}`} title={unitsByRarity(r).map((id) => UNITS[id].name).join(', ')}>
                 <b>{RARITY_NAMES[r]}</b>
-                <span>{def.chance[r]}%</span>
+                <span>{Math.round(rates[r] * 10) / 10}%</span>
               </div>
             ))}
             <div className="sc-pity">

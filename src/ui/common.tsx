@@ -4,7 +4,7 @@ import type { AttackKind, Rarity, UnitId } from '../core/types';
 import { sound } from '../audio/SoundEngine';
 import './comic.css';
 
-/** Общие мелочи для экранов лобби (Lobby, Summon, Inventory, Settings). */
+/** Общие мелочи для окон лобби (Summon, Your Units, Index, Shop, Quests, Settings). */
 
 export const RARITIES: Rarity[] = ['basic', 'rare', 'epic', 'mythic', 'godly'];
 
@@ -24,18 +24,6 @@ export const ATTACK_NAMES: Record<AttackKind, string> = {
   rocket: 'Ракеты',
   burst: 'Splash-обстрел',
   farm: 'Ферма Cash',
-};
-
-/** Иконка юнита для карточек (эмодзи — без внешних ассетов). */
-export const UNIT_ICON: Record<UnitId, string> = {
-  cameraman: '📷',
-  speakerman: '🔊',
-  tvman: '📺',
-  laser_cameraman: '🔦',
-  rocket_cameraman: '🚀',
-  scientist: '🧪',
-  titan_speakerman: '🔥',
-  titan_cameraman: '⚡',
 };
 
 export const fmtNum = (n: number): string => {

@@ -9,6 +9,9 @@ import { TradingModal } from './ZoneModals';
 import { YourUnitsModal } from './YourUnitsModal';
 import { SettingsModal } from './SettingsModal';
 import { SummonModal } from './SummonModal';
+import { IndexModal } from './IndexModal';
+import { ShopModal } from './ShopModal';
+import { QuestsModal, useClaimableQuests } from './QuestsModal';
 import { Modal, fmtNum, uiClick } from './common';
 import { IconGear, IconGlobe, IconQuests, IconScroll, IconShop, IconTrading, IconUnits } from './icons';
 import { UnitIcon } from './Portrait';
@@ -20,16 +23,14 @@ import { RANKS, computeRank } from './rank';
  *  - слева столбцом: Units / Shop / Trading / Quests;
  *  - справа сверху: карточка ранга;
  *  - снизу по центру: валюта + 5 слотов колоды с 3D-портретами и ценой.
- * Shop и Quests пока открывают 2D-меню (ежедневная награда и коды) — отдельные окна в Этапе 3C.
+ * Этап 3C: Shop (Exclusive Shop!), Quests (Quests!) и Index (из Summon) — отдельные окна, 2D-меню убрано.
  */
 
-type HudModal = 'settings' | 'log' | 'match' | 'rank' | 'units' | 'summon' | 'trading' | null;
+type HudModal = 'settings' | 'log' | 'match' | 'rank' | 'units' | 'summon' | 'index' | 'shop' | 'quests' | 'trading' | null;
 
 interface LobbyHudProps {
   canPlay: boolean;
   onGraphicsChange: (g: GraphicsLevel) => void;
-  /** Открыть 2D-меню лобби (Shop / Quests до Этапа 3C). */
-  onOpenMenu: () => void;
   /** true, пока открыто любое окно HUD (App прячет джойстик). */
   onBusy: (busy: boolean) => void;
 }
@@ -37,6 +38,15 @@ interface LobbyHudProps {
 const DIFF_ORDER: Difficulty[] = ['easy', 'normal', 'nightmare', 'endless'];
 
 const UPDATE_LOG: { ver: string; items: string[] }[] = [
+  {
+    ver: 'v0.5 — Index, Shop, Quests',
+    items: [
+      'Index!: каталог юнитов и врагов, враги открываются первым убийством',
+      'Exclusive Shop!: Titan Crate, Spider Crate, бустеры, ежедневная награда и промокоды',
+      'Quests!: квесты с прогрессом и наградами (Coins, Gems, XP, бустеры)',
+      'Бустеры 2x Coins и 2x Luck работают: активация в Units -> Items',
+    ],
+  },
   {
     ver: 'v0.4 — Roblox Comic UI',
     items: [
@@ -185,12 +195,12 @@ function RankModal({ rankIndex, onClose }: { rankIndex: number; onClose: () => v
           <span>{r.bonus}</span>
         </div>
       ))}
-      <div className="lh-box">Пока ранг растёт от пройденных карт, рекордов Endless и коллекции юнитов. Настоящий XP и пассивные бонусы — в одном из следующих обновлений.</div>
+      <div className="lh-box">Пока ранг растёт от пройденных карт, рекордов Endless, коллекции юнитов и XP за квесты. Настоящий XP и пассивные бонусы — в одном из следующих обновлений.</div>
     </Modal>
   );
 }
 
-export function LobbyHud({ canPlay, onGraphicsChange, onOpenMenu, onBusy }: LobbyHudProps) {
+export function LobbyHud({ canPlay, onGraphicsChange, onBusy }: LobbyHudProps) {
   const coins = useMetaStore((s) => s.coins);
   const gems = useMetaStore((s) => s.gems);
   const loadout = useMetaStore((s) => s.loadout);
@@ -198,7 +208,11 @@ export function LobbyHud({ canPlay, onGraphicsChange, onOpenMenu, onBusy }: Lobb
   const cleared = useMetaStore((s) => s.cleared);
   const bestEndless = useMetaStore((s) => s.bestEndless);
   const lastDaily = useMetaStore((s) => s.lastDaily);
+  const rankXp = useMetaStore((s) => s.rankXp);
+  const claimableQuests = useClaimableQuests();
   const [modal, setModal] = useState<HudModal>(null);
+  /** Откуда открыт Index (чтобы «закрыть» возвращало в Summon). */
+  const [indexBack, setIndexBack] = useState<HudModal>(null);
 
   useEffect(() => {
     onBusy(modal !== null);
@@ -209,8 +223,8 @@ export function LobbyHud({ canPlay, onGraphicsChange, onOpenMenu, onBusy }: Lobb
   const rank = useMemo(() => {
     let sum = 0;
     for (const k of Object.keys(bestEndless)) sum += bestEndless[k as MapId] ?? 0;
-    return computeRank(clearedCount, sum, owned.length);
-  }, [clearedCount, bestEndless, owned.length]);
+    return computeRank(clearedCount, sum, owned.length, rankXp);
+  }, [clearedCount, bestEndless, owned.length, rankXp]);
 
   const open = (m: HudModal): void => setModal(m);
   const close = (): void => setModal(null);
@@ -238,18 +252,19 @@ export function LobbyHud({ canPlay, onGraphicsChange, onOpenMenu, onBusy }: Lobb
             <IconUnits />
             <span>Units</span>
           </Btn>
-          <Btn cls="green cx-sq" label="Shop" onClick={onOpenMenu}>
+          <Btn cls="green cx-sq" label="Shop" onClick={() => open('shop')}>
             <IconShop />
             <span>Shop</span>
+            {dailyReady && <i className="cx-dot" />}
           </Btn>
           <Btn cls="yr cx-sq" label="Trading" onClick={() => open('trading')}>
             <IconTrading />
             <span>Trading</span>
           </Btn>
-          <Btn cls="purple cx-sq" label="Quests" onClick={onOpenMenu}>
+          <Btn cls="purple cx-sq" label="Quests" onClick={() => open('quests')}>
             <IconQuests />
             <span>Quests</span>
-            {dailyReady && <i className="cx-dot" />}
+            {claimableQuests > 0 && <i className="cx-dot" />}
           </Btn>
         </div>
 
@@ -338,7 +353,18 @@ export function LobbyHud({ canPlay, onGraphicsChange, onOpenMenu, onBusy }: Lobb
       {modal === 'match' && <QuickMatchModal canPlay={canPlay} onClose={close} />}
       {modal === 'rank' && <RankModal rankIndex={rank.index} onClose={close} />}
       {modal === 'units' && <YourUnitsModal onClose={close} onOpenSummon={() => open('summon')} />}
-      {modal === 'summon' && <SummonModal onClose={close} />}
+      {modal === 'summon' && (
+        <SummonModal
+          onClose={close}
+          onOpenIndex={() => {
+            setIndexBack('summon');
+            open('index');
+          }}
+        />
+      )}
+      {modal === 'index' && <IndexModal onClose={() => open(indexBack)} />}
+      {modal === 'shop' && <ShopModal onClose={close} />}
+      {modal === 'quests' && <QuestsModal onClose={close} />}
       {modal === 'trading' && <TradingModal onClose={close} />}
     </>
   );

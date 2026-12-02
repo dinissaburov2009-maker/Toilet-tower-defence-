@@ -62,3 +62,51 @@
 }
 .sc-money { display: inline-flex; align-items: center; gap: 4px; font: 900 12px/1 'Arial Rounded MT Bold', system-ui, sans-serif; }
 .lb-modal .lb-card.wide:has(.sc) { width: min(780px, 100%); }
+
+/* ══════════ Этап 3C: Index / Shop / Quests ══════════ */
+.sh-buy { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.sh-buy .cx-btn { min-height: 56px; flex-direction: column; gap: 3px; padding: 0 4px; font-size: 13px; text-align: center; line-height: 1.1; }
+.sh-buy .cx-btn small { font: 800 11px/1 system-ui; text-shadow: none; display: inline-flex; align-items: center; gap: 4px; }
+.sh-list { display: flex; flex-direction: column; gap: 8px; }
+.sh-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px; border: 3px solid var(--ink); border-radius: 14px; background: rgba(8, 20, 70, 0.55); }
+.sh-item-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sh-item-info b { font: 900 16px/1.1 'Arial Rounded MT Bold', system-ui, sans-serif; }
+.sh-item-info span { font: 700 11px/1.3 system-ui, sans-serif; opacity: 0.85; }
+.sh-item-buy { display: flex; flex-direction: column; gap: 6px; flex: none; }
+.sh-item-buy .cx-btn { min-width: 92px; }
+.sh-daily { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sh-daily .cx-btn { min-width: 92px; flex: none; }
+.sh-streak { font: 900 15px/1.2 system-ui, sans-serif; }
+.sh-code { display: flex; gap: 8px; align-items: center; }
+.sh-code .yu-search { text-transform: uppercase; }
+.sh-code .cx-btn { flex: none; }
+.sh-msg { text-align: center; }
+.sh-msg.good { color: #8dff8d; }
+.sh-msg.bad { color: #ffb0b0; }
+
+.qs { display: flex; flex-direction: column; gap: 8px; }
+.qs-list { display: flex; flex-direction: column; gap: 8px; }
+.qs-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 3px solid var(--ink); border-radius: 14px; background: rgba(8, 20, 70, 0.55); }
+.qs-row.rdy { background: linear-gradient(180deg, rgba(60, 200, 90, 0.45), rgba(8, 20, 70, 0.55)); box-shadow: 0 0 0 2px #8dff8d; }
+.qs-row.got { opacity: 0.5; }
+.qs-row .cx-btn { flex: none; min-width: 76px; }
+.qs-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.qs-info b { font: 900 14px/1.15 'Arial Rounded MT Bold', system-ui, sans-serif; }
+.qs-bar { position: relative; height: 20px; border: 3px solid var(--ink); border-radius: 10px; background: rgba(0, 0, 0, 0.45); overflow: hidden; }
+.qs-bar > div { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(180deg, #7dff8a, #1f9a34); }
+.qs-bar > span { position: relative; display: block; text-align: center; font: 900 11px/14px system-ui, sans-serif; text-shadow: 0 1px 0 #000; }
+.qs-rew { display: flex; flex-wrap: wrap; gap: 4px; }
+.qs-rew i { font: 800 11px/1 system-ui, sans-serif; font-style: normal; padding: 3px 6px; border-radius: 8px; background: rgba(0, 0, 0, 0.35); color: #ffe85a; }
+
+/* Items: бустеры в Your Units! */
+.yu-boost { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px; border-radius: 10px; background: rgba(0, 0, 0, 0.28); }
+.yu-boost > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.yu-boost .cx-btn { flex: none; min-width: 96px; }
+.yu-boost-on { color: #8dff8d; font: 900 12px/1 system-ui, sans-serif; }
+
+@media (max-width: 520px) {
+  .sh-buy .cx-btn { font-size: 12px; }
+  .sh-item { flex-direction: column; align-items: stretch; }
+  .sh-item-buy { flex-direction: row; }
+  .sh-item-buy .cx-btn { flex: 1; }
+}

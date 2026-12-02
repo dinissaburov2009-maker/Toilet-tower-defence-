@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { sound } from '../audio/SoundEngine';
 import { isErudaWanted, setEruda } from '../debug';
 import { useMetaStore, type GraphicsLevel } from '../store/metaStore';
+import { InstallCard } from './InstallCard';
 import { Modal, uiClick } from './common';
 
 /** Настройки: графика, звук, счётчик FPS, eruda, сброс прогресса. */
@@ -71,6 +72,7 @@ export function SettingsModal({ onClose, onGraphicsChange }: Props) {
 
   return (
     <Modal title="Настройки" onClose={onClose}>
+      <InstallCard />
       <div className="st-block">
         <div className="st-title">Графика</div>
         <div className="st-seg">

@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { LOADOUT_SLOTS, MAX_LEVEL, STARTER_UNITS, UNITS, UNIT_IDS } from '../core/data/units';
 import type { LevelStats, Rarity, UnitDef, UnitId } from '../core/types';
 import { sound } from '../audio/SoundEngine';
-import { sellPrice, useMetaStore } from '../store/metaStore';
+import { BOOSTERS, BOOSTER_KINDS, BOOSTER_MINUTES, sellPrice, useMetaStore } from '../store/metaStore';
 import { Modal, RARITIES, RARITY_NAMES, dec, fmtNum, uiClick } from './common';
 import { UnitIcon } from './Portrait';
 import './units.css';
@@ -11,7 +11,8 @@ import './units.css';
  * Your Units! — коллекция юнитов (вкладка Units) и предметы (вкладка Items).
  * Карточка статов «X -> Y» (Lvl 1 -> Lvl 5), Equip/Unequip, режим Sell Units, Unequip All, Search.
  * Экземпляров-дубликатов в профиле пока нет (дубликат при призыве сразу конвертируется в монеты),
- * поэтому продаётся юнит целиком (кроме стартовых и экипированных). Бустеры (Items) — Этап 5.
+ * поэтому продаётся юнит целиком (кроме стартовых и экипированных).
+ * Items: бустеры 2x Coins / 2x Luck из запаса (куплены в Shop или получены за квесты), активация на 15 минут.
  */
 
 type Tab = 'units' | 'items';
@@ -25,6 +26,11 @@ function typeName(u: UnitDef): string {
   if (u.attack === 'pulse' || u.attack === 'cone' || u.attack === 'burst' || last.splash > 0) return 'AOE';
   return 'Single';
 }
+
+const fmtLeft = (ms: number): string => {
+  const t = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+};
 
 const dps = (s: LevelStats, u: UnitDef): number => (u.attack === 'beam' ? s.damage : (s.damage * s.shots) / s.cooldown);
 
@@ -65,6 +71,12 @@ export function YourUnitsModal({ onClose, onOpenSummon }: Props) {
   const toggleLoadout = useMetaStore((s) => s.toggleLoadout);
   const clearLoadout = useMetaStore((s) => s.clearLoadout);
   const sellUnits = useMetaStore((s) => s.sellUnits);
+  const boosters = useMetaStore((s) => s.boosters);
+  const boostUntil = useMetaStore((s) => s.boostUntil);
+  const activateBooster = useMetaStore((s) => s.activateBooster);
+  const [now, setNow] = useState(() => Date.now());
+
+  // таймеры бустеров тикают раз в секунду, пока открыта вкладка Items
 
   const [tab, setTab] = useState<Tab>('units');
   const [query, setQuery] = useState('');
@@ -73,6 +85,13 @@ export function YourUnitsModal({ onClose, onOpenSummon }: Props) {
   const [picked, setPicked] = useState<UnitId[]>([]);
   const [confirm, setConfirm] = useState(false);
   const [msg, setMsg] = useState('');
+
+  useEffect(() => {
+    if (tab !== 'items') return;
+    setNow(Date.now());
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [tab]);
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -160,15 +179,41 @@ export function YourUnitsModal({ onClose, onOpenSummon }: Props) {
           <div className="yu-main">
             <div className="lh-box">
               <div className="lh-log-ver">Бустеры</div>
-              <div className="yu-item">
-                <b>2x Coins</b>
-                <span>удваивает монеты за матч · 15 минут</span>
-              </div>
-              <div className="yu-item">
-                <b>2x Luck</b>
-                <span>удваивает шанс Epic+ в Summon · 15 минут</span>
-              </div>
-              <div>У тебя пока нет бустеров. Покупка и активация появятся вместе с метапрогрессией (Этап 5).</div>
+              {BOOSTER_KINDS.map((k) => {
+                const left = boostUntil[k] - now;
+                const on = left > 0;
+                return (
+                  <div key={k} className="yu-boost">
+                    <div>
+                      <b>{BOOSTERS[k].name}</b>
+                      <span className="yu-hint" style={{ textAlign: 'left' }}>
+                        {BOOSTERS[k].desc} · {BOOSTER_MINUTES} минут
+                      </span>
+                      <span className="yu-hint" style={{ textAlign: 'left' }}>
+                        В запасе: {boosters[k]}
+                      </span>
+                      {on && <span className="yu-boost-on">Активен: {fmtLeft(left)}</span>}
+                    </div>
+                    <button
+                      type="button"
+                      className="cx-btn green"
+                      disabled={boosters[k] <= 0}
+                      onClick={() => {
+                        sound.unlock();
+                        if (activateBooster(k)) {
+                          sound.play('upgrade');
+                          setNow(Date.now());
+                          setMsg(`${BOOSTERS[k].name} активирован на ${BOOSTER_MINUTES} минут.`);
+                        } else sound.play('hit');
+                      }}
+                    >
+                      {on ? 'Добавить' : 'Activate'}
+                    </button>
+                  </div>
+                );
+              })}
+              {msg && <div className="yu-hint">{msg}</div>}
+              <div className="yu-hint">Бустеры покупаются в Shop или выдаются за квесты.</div>
             </div>
           </div>
         ) : (

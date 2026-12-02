@@ -202,8 +202,9 @@ export function AfkHud({ onExit }: { onExit: () => void }) {
 
   useEffect(() => {
     if (elapsed > 0 && elapsed % AFK_TICK_SEC === 0) {
-      useMetaStore.setState((s) => ({ coins: s.coins + AFK_COINS, gems: s.gems + AFK_GEMS }));
-      setEarned((e) => ({ coins: e.coins + AFK_COINS, gems: e.gems + AFK_GEMS }));
+      const coins = AFK_COINS * (useMetaStore.getState().isBoostActive('coins') ? 2 : 1);
+      useMetaStore.setState((s) => ({ coins: s.coins + coins, gems: s.gems + AFK_GEMS }));
+      setEarned((e) => ({ coins: e.coins + coins, gems: e.gems + AFK_GEMS }));
       sound.play('coin');
     }
   }, [elapsed]);

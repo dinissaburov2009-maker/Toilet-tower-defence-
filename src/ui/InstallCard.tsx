@@ -11,6 +11,18 @@ interface InstallPromptEvent extends Event {
 
 const DISMISS_KEY = 'ttd_install_dismissed';
 
+/** Событие приходит один раз при загрузке страницы — ловим его сразу, а не при открытии Настроек. */
+let deferred: InstallPromptEvent | null = null;
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeinstallprompt', (e: Event) => {
+    e.preventDefault();
+    deferred = e as InstallPromptEvent;
+  });
+  window.addEventListener('appinstalled', () => {
+    deferred = null;
+  });
+}
+
 function isStandalone(): boolean {
   try {
     const nav = navigator as Navigator & { standalone?: boolean };
@@ -27,15 +39,17 @@ function isIos(): boolean {
 }
 
 export function InstallCard() {
-  const [evt, setEvt] = useState<InstallPromptEvent | null>(null);
+  const [evt, setEvt] = useState<InstallPromptEvent | null>(() => deferred);
   const [hidden, setHidden] = useState<boolean>(() => isStandalone() || getStorageAdapter().getItem(DISMISS_KEY) === '1');
 
   useEffect(() => {
     const onPrompt = (e: Event): void => {
       e.preventDefault();
-      setEvt(e as InstallPromptEvent);
+      deferred = e as InstallPromptEvent;
+      setEvt(deferred);
     };
     const onInstalled = (): void => {
+      deferred = null;
       setEvt(null);
       setHidden(true);
     };
@@ -68,6 +82,7 @@ export function InstallCard() {
     } catch {
       /* пользователь закрыл окно — оставляем карточку */
     }
+    deferred = null;
     setEvt(null);
   };
 

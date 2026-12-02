@@ -30,8 +30,9 @@ export interface RankView {
   index: number;
 }
 
-export function computeRank(clearedCount: number, bestEndlessSum: number, ownedCount: number): RankView {
-  const score = clearedCount * 30 + bestEndlessSum * 6 + ownedCount * 12;
+/** bonusXp — очки ранга из квестов (metaStore.rankXp). */
+export function computeRank(clearedCount: number, bestEndlessSum: number, ownedCount: number, bonusXp = 0): RankView {
+  const score = clearedCount * 30 + bestEndlessSum * 6 + ownedCount * 12 + bonusXp;
   let index = 0;
   for (let i = 0; i < RANKS.length; i++) if (score >= RANKS[i].from) index = i;
   const cur = RANKS[index];
