@@ -1,13 +1,20 @@
 import { useEffect, useState } from 'react';
-import { PITY_GODLY, PITY_MYTHIC, RARITY_CHANCE, UNITS, unitsByRarity } from '../core/data/units';
+import { PITY_GODLY, PITY_MYTHIC, UNITS, unitsByRarity } from '../core/data/units';
 import type { Rarity } from '../core/types';
 import { sound } from '../audio/SoundEngine';
-import { SUMMON_COST, SUMMON_COST_X10, useMetaStore, type SummonResult } from '../store/metaStore';
-import { Modal, RARITIES, RARITY_NAMES, UNIT_ICON, fmtNum, uiClick } from './common';
+import { CRATES, DUPLICATE_COINS, useMetaStore, type CrateKind, type SummonResult } from '../store/metaStore';
+import { Modal, RARITIES, RARITY_NAMES, fmtNum, uiClick } from './common';
+import { UnitIcon } from './Portrait';
+import './units.css';
 
-/** Гача-призыв: баннер с шансами и pity, 1x / 10x, пошаговое открытие карточек. */
+/**
+ * Summon!: три зоны (шансы / ящики и покупка / Auto Sell), результат с 3D-портретами.
+ * Basic Crate — 100 Coins, обычные шансы; Mythic Crate — 100 Gems, повышенный шанс Epic+.
+ * Summon 10 — со скидкой 10%. Дубликаты автоматически продаются в монеты (таблица в зоне Auto Sell).
+ */
 
 const RARITY_RANK: Record<Rarity, number> = { basic: 0, rare: 1, epic: 2, mythic: 3, godly: 4 };
+const CRATE_ORDER: CrateKind[] = ['basic', 'mythic'];
 
 function revealSound(r: Rarity): void {
   if (r === 'godly') sound.play('godly');
@@ -21,22 +28,40 @@ function bestRarity(list: SummonResult[]): Rarity {
   return best;
 }
 
-interface Props {
-  onClose: () => void;
+function Money({ crate, amount }: { crate: CrateKind; amount: number }) {
+  return CRATES[crate].currency === 'coins' ? (
+    <span className="sc-money">
+      <span className="cx-coin">$</span>
+      {fmtNum(amount)}
+    </span>
+  ) : (
+    <span className="sc-money">
+      <span className="cx-gem" />
+      {fmtNum(amount)}
+    </span>
+  );
 }
 
-export function SummonModal({ onClose }: Props) {
+interface Props {
+  onClose: () => void;
+  /** Открыть каталог Index (кнопка показывается, только если передан). */
+  onOpenIndex?: () => void;
+}
+
+export function SummonModal({ onClose, onOpenIndex }: Props) {
+  const coins = useMetaStore((s) => s.coins);
   const gems = useMetaStore((s) => s.gems);
   const pity = useMetaStore((s) => s.pity);
   const summon = useMetaStore((s) => s.summon);
 
+  const [crate, setCrate] = useState<CrateKind>('basic');
   const [results, setResults] = useState<SummonResult[] | null>(null);
   const [shown, setShown] = useState(0);
-  const [lastCount, setLastCount] = useState<1 | 10>(1);
+  const [last, setLast] = useState<{ count: 1 | 10; crate: CrateKind }>({ count: 1, crate: 'basic' });
+  const [msg, setMsg] = useState('');
 
   const revealing = results !== null && shown < results.length;
 
-  // Открываем карточки по одной.
   useEffect(() => {
     if (!results || shown >= results.length) return;
     const delay = results.length === 1 ? 650 : 380;
@@ -47,15 +72,20 @@ export function SummonModal({ onClose }: Props) {
     return () => window.clearTimeout(id);
   }, [results, shown]);
 
-  const doSummon = (count: 1 | 10): void => {
+  const balanceOf = (c: CrateKind): number => (CRATES[c].currency === 'coins' ? coins : gems);
+  const priceOf = (c: CrateKind, n: 1 | 10): number => (n === 10 ? CRATES[c].cost10 : CRATES[c].cost);
+
+  const doSummon = (count: 1 | 10, c: CrateKind): void => {
     sound.unlock();
-    const r = summon(count);
+    const r = summon(count, Math.random, c);
     if (!r) {
       sound.play('hit');
+      setMsg(CRATES[c].currency === 'coins' ? 'Не хватает Coins.' : 'Не хватает Gems. Коды и награда — в Shop / Quests.');
       return;
     }
     sound.play('summon');
-    setLastCount(count);
+    setMsg('');
+    setLast({ count, crate: c });
     setResults(r);
     setShown(0);
   };
@@ -66,18 +96,13 @@ export function SummonModal({ onClose }: Props) {
     setShown(results.length);
   };
 
-  const canOne = gems >= SUMMON_COST;
-  const canTen = gems >= SUMMON_COST_X10;
-  const mythicLeft = Math.max(1, PITY_MYTHIC - pity.mythic);
-  const godlyLeft = Math.max(1, PITY_GODLY - pity.godly);
-
-  // ───────── экран результатов ─────────
+  // ───────── результат ─────────
   if (results) {
     const done = !revealing;
     const newCount = results.filter((r) => r.isNew).length;
     const refund = results.reduce((a, r) => a + r.refund, 0);
     return (
-      <Modal title="Призыв" onClose={onClose} lockBackdrop>
+      <Modal title="Summon!" onClose={onClose} lockBackdrop>
         <div className={`sm-stage ${results.length === 1 ? 'one' : ''}`} onClick={skip}>
           {results.map((r, i) => {
             const open = i < shown;
@@ -86,10 +111,12 @@ export function SummonModal({ onClose }: Props) {
               <div key={i} className={`sm-card ${open ? `open r-${r.rarity}` : ''}`}>
                 {open ? (
                   <>
-                    <div className="sm-icon">{UNIT_ICON[r.unitId]}</div>
+                    <div className="sm-icon">
+                      <UnitIcon id={r.unitId} size={results.length === 1 ? 92 : 56} />
+                    </div>
                     <div className="sm-name">{u.name}</div>
                     <div className="sm-rar">{RARITY_NAMES[r.rarity]}</div>
-                    {r.isNew ? <div className="sm-tag new">NEW</div> : <div className="sm-tag dup">+{fmtNum(r.refund)} 🪙</div>}
+                    {r.isNew ? <div className="sm-tag new">NEW</div> : <div className="sm-tag dup">+${fmtNum(r.refund)}</div>}
                   </>
                 ) : (
                   <div className="sm-back">?</div>
@@ -98,79 +125,126 @@ export function SummonModal({ onClose }: Props) {
             );
           })}
         </div>
-
         {done ? (
           <>
-            <p className="lb-note">
+            <div className="lh-box" style={{ textAlign: 'center' }}>
               Новых: {newCount}
-              {refund > 0 ? ` · за дубликаты: +${fmtNum(refund)} 🪙` : ''}
-            </p>
+              {refund > 0 ? ` · дубликаты проданы: +$${fmtNum(refund)}` : ''}
+            </div>
             <div className="lb-row">
-              <button
-                className="lb-btn ghost"
-                onClick={() => {
-                  uiClick();
-                  setResults(null);
-                }}
-              >
+              <button type="button" className="cx-btn gray" onClick={() => { uiClick(); setResults(null); }}>
                 Назад
               </button>
               <button
-                className="lb-btn gem"
-                disabled={gems < (lastCount === 10 ? SUMMON_COST_X10 : SUMMON_COST)}
-                onClick={() => doSummon(lastCount)}
+                type="button"
+                className={`cx-btn ${last.crate === 'mythic' ? 'purple' : 'green'}`}
+                disabled={balanceOf(last.crate) < priceOf(last.crate, last.count)}
+                onClick={() => doSummon(last.count, last.crate)}
               >
-                Ещё x{lastCount} · {lastCount === 10 ? SUMMON_COST_X10 : SUMMON_COST} 💎
+                Ещё x{last.count}
               </button>
             </div>
           </>
         ) : (
-          <p className="lb-note dim">Тап — пропустить анимацию</p>
+          <div className="lh-box" style={{ textAlign: 'center', opacity: 0.8 }}>Тап — пропустить анимацию</div>
         )}
       </Modal>
     );
   }
 
-  // ───────── баннер ─────────
+  // ───────── основное окно ─────────
+  const def = CRATES[crate];
+  const mythicLeft = Math.max(1, PITY_MYTHIC - pity.mythic);
+  const godlyLeft = Math.max(1, PITY_GODLY - pity.godly);
+
   return (
-    <Modal title="Призыв" onClose={onClose}>
-      <div className="sm-banner">
-        <div className="sm-banner-title">Skibidi Summon</div>
-        <div className="sm-banner-sub">Призывай новых юнитов в колоду</div>
-      </div>
-
-      <div className="lb-balance">
-        <span>💎 {fmtNum(gems)}</span>
-      </div>
-
-      <div className="sm-rates">
-        {RARITIES.map((r) => (
-          <div key={r} className={`sm-rate r-${r}`}>
-            <b>{RARITY_NAMES[r]}</b>
-            <span className="sm-rate-pct">{RARITY_CHANCE[r]}%</span>
-            <span className="sm-rate-units">{unitsByRarity(r).map((id) => UNITS[id].name).join(', ')}</span>
+    <Modal title="Summon!" onClose={onClose} wide>
+      <div className="sc">
+        <div className="sc-bal">
+          <div className="cx-pill">
+            <span className="cx-coin">$</span>
+            {fmtNum(coins)}
           </div>
-        ))}
-      </div>
-
-      <div className="sm-pity">
-        <div>
-          Mythic+ гарантирован через <b>{mythicLeft}</b>
+          <div className="cx-pill">
+            <span className="cx-gem" />
+            {fmtNum(gems)}
+          </div>
         </div>
-        <div>
-          Godly гарантирован через <b>{godlyLeft}</b>
+
+        <div className="sc-zones">
+          {/* зона 1: шансы */}
+          <div className="sc-zone">
+            <div className="lh-sec">Шансы — {def.name}</div>
+            {RARITIES.map((r) => (
+              <div key={r} className={`sc-rate r-${r}`} title={unitsByRarity(r).map((id) => UNITS[id].name).join(', ')}>
+                <b>{RARITY_NAMES[r]}</b>
+                <span>{def.chance[r]}%</span>
+              </div>
+            ))}
+            <div className="sc-pity">
+              Mythic+ гарантирован через <b>{mythicLeft}</b> · Godly через <b>{godlyLeft}</b>
+            </div>
+          </div>
+
+          {/* зона 2: ящики */}
+          <div className="sc-zone">
+            <div className="lh-sec">Ящик</div>
+            <div className="sc-crates">
+              {CRATE_ORDER.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  className={`sc-crate ${c} ${crate === c ? 'on' : ''}`}
+                  onClick={() => {
+                    uiClick();
+                    setCrate(c);
+                    setMsg('');
+                  }}
+                >
+                  <span className="box" />
+                  {CRATES[c].name}
+                  <small>
+                    <Money crate={c} amount={CRATES[c].cost} />
+                  </small>
+                </button>
+              ))}
+            </div>
+            <div className="sc-buy">
+              <button type="button" className={`cx-btn ${crate === 'mythic' ? 'purple' : 'green'}`} disabled={balanceOf(crate) < priceOf(crate, 1)} onClick={() => doSummon(1, crate)}>
+                Summon 1
+                <small>
+                  <Money crate={crate} amount={priceOf(crate, 1)} />
+                </small>
+              </button>
+              <button type="button" className="cx-btn yellow" disabled={balanceOf(crate) < priceOf(crate, 10)} onClick={() => doSummon(10, crate)}>
+                Summon 10 (10% OFF)
+                <small>
+                  <Money crate={crate} amount={priceOf(crate, 10)} />
+                </small>
+              </button>
+              {onOpenIndex && (
+                <button type="button" className="cx-btn blue" onClick={() => { uiClick(); onOpenIndex(); }}>
+                  Index!
+                </button>
+              )}
+            </div>
+            {msg && <div className="lh-box">{msg}</div>}
+          </div>
+
+          {/* зона 3: Auto Sell */}
+          <div className="sc-zone">
+            <div className="lh-sec">Auto Sell</div>
+            <div className="sc-note">Дубликаты продаются автоматически сразу при призыве:</div>
+            {RARITIES.map((r) => (
+              <div key={r} className="sc-auto-row">
+                {RARITY_NAMES[r]}
+                <span>+${fmtNum(DUPLICATE_COINS[r])}</span>
+              </div>
+            ))}
+            <div className="sc-note">Переключатели On/Off по редкостям появятся вместе с экземплярами юнитов (Этап 5).</div>
+          </div>
         </div>
       </div>
-
-      <div className="lb-row">
-        <button className="lb-btn gem" disabled={!canOne} onClick={() => doSummon(1)}>
-          x1 · {SUMMON_COST} 💎
-        </button>
-        <button className="lb-btn gem big" disabled={!canTen} onClick={() => doSummon(10)}>
-          x10 · {SUMMON_COST_X10} 💎
-        </button>
-      </div>
-      {!canOne && <p className="lb-note warn">Не хватает Gems. Промокоды и ежедневная награда — в Лобби (Shop / Codes).</p>}
     </Modal>
   );
 }

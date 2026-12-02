@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { UNITS } from '../core/data/units';
 import type { AttackKind, Rarity, UnitId } from '../core/types';
 import { sound } from '../audio/SoundEngine';
+import './comic.css';
 
 /** Общие мелочи для экранов лобби (Lobby, Summon, Inventory, Settings). */
 
