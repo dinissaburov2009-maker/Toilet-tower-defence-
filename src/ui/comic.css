@@ -2,19 +2,20 @@
    Подключается из common.tsx (его импортируют все окна). Переопределяет базовые .lb-modal / .lb-card. */
 
 :root {
+  --ui-font: 'Nunito', 'Rubik', system-ui, sans-serif;
   --ink: #0a0a1a;
   --cx-blue1: #3b86f0;
   --cx-blue2: #1f55c4;
 }
 
-/* ── Обводка текста: многослойный text-shadow работает в Safari/Chrome одинаково ── */
+/* ── Обводка текста: чистый stroke без двоения (БЛОК 4) ── */
 .cx-title,
 .cx-btn,
 .cx-pill,
 .cx-stroke {
-  text-shadow: -2px -2px 0 var(--ink), 2px -2px 0 var(--ink), -2px 2px 0 var(--ink), 2px 2px 0 var(--ink), 0 3px 0 var(--ink);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45); paint-order: stroke fill; -webkit-text-stroke: 3px var(--ink);
 }
-.cx-title { font: 900 22px/1.1 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif; color: #fff; letter-spacing: 0.4px; margin: 0; }
+.cx-title { font: 900 22px/1.1 var(--ui-font); color: #fff; letter-spacing: 0.4px; margin: 0; }
 
 /* ── Глянцевые кнопки: --c1 (верх) / --c2 (низ), блик сверху ── */
 .cx-btn {
@@ -32,7 +33,7 @@
   border-radius: 14px;
   background: linear-gradient(180deg, var(--c1), var(--c2));
   color: #fff;
-  font: 900 15px/1 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif;
+  font: 900 15px/1 var(--ui-font);
   box-shadow: 0 4px 0 rgba(0, 0, 0, 0.55), inset 0 0 0 2px rgba(255, 255, 255, 0.28);
   touch-action: manipulation;
   cursor: pointer;
@@ -59,7 +60,7 @@
 .cx-btn.orange { --c1: #ffb15c; --c2: #e0661a; }
 .cx-btn.gray { --c1: #b7c2d6; --c2: #6f7d98; }
 .cx-btn.yr { --c1: #ffe45c; --c2: #e0361f; }
-.cx-btn > * { position: relative; }
+.cx-btn > * { position: relative; z-index: 1; line-height: 1.05; }
 .cx-ico { width: 26px; height: 26px; flex: none; display: block; }
 
 /* крупная квадратная кнопка меню слева */
@@ -90,7 +91,7 @@
   border: 3px solid var(--ink);
   background: radial-gradient(circle at 50% 30%, #ff8a8a, #e02424 70%);
   color: #fff;
-  font: 900 20px/1 system-ui, sans-serif;
+  font: 900 20px/1 var(--ui-font);
   text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6);
   box-shadow: 0 4px 0 rgba(0, 0, 0, 0.55), inset 0 0 0 2px rgba(255, 255, 255, 0.3);
   touch-action: manipulation;
@@ -112,7 +113,7 @@
   border-bottom: 4px solid var(--ink);
   padding: 8px 10px 8px 16px;
 }
-.lb-modal .lb-card-head h2 { font: 900 24px/1.1 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif; color: #fff; text-shadow: -2px -2px 0 var(--ink), 2px -2px 0 var(--ink), -2px 2px 0 var(--ink), 2px 2px 0 var(--ink), 0 3px 0 var(--ink); }
+.lb-modal .lb-card-head h2 { font: 900 24px/1.1 var(--ui-font); color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45); paint-order: stroke fill; -webkit-text-stroke: 3px var(--ink); }
 .lb-modal .lb-x {
   width: 44px;
   height: 44px;
@@ -144,7 +145,7 @@
 }
 .pt-plate.r-enemy { --rc: #7a8aa8; }
 .pt-img { width: 94%; height: 94%; object-fit: contain; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35)); }
-.pt-ph { font-weight: 900; color: #fff; text-shadow: -2px -2px 0 var(--ink), 2px -2px 0 var(--ink), -2px 2px 0 var(--ink), 2px 2px 0 var(--ink); }
+.pt-ph { font-weight: 900; color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45); paint-order: stroke fill; -webkit-text-stroke: 3px var(--ink); }
 .pt-plate.locked .pt-img { filter: brightness(0) opacity(0.6); }
 .pt-check {
   position: absolute;
@@ -161,7 +162,7 @@
 }
 
 /* ══════════ Лобби-HUD ══════════ */
-.lh { position: fixed; inset: 0; z-index: 11; pointer-events: none; font-family: 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif; }
+.lh { position: fixed; inset: 0; z-index: 11; pointer-events: none; font-family: var(--ui-font); }
 .lh-tl { position: absolute; top: calc(var(--sat) + 10px); left: calc(var(--sal) + 10px); display: flex; gap: 6px; }
 .lh-tl .cx-btn { min-height: 44px; min-width: 44px; padding: 0 10px; }
 .lh-tl .cx-btn .cx-ico { width: 24px; height: 24px; }
@@ -179,7 +180,7 @@
 .lh-rank-name { font-weight: 900; font-size: 15px; line-height: 1.1; color: #fff; padding-right: 26px; }
 .lh-rank-bar { margin-top: 5px; height: 14px; border-radius: 8px; border: 2px solid var(--ink); background: rgba(0, 0, 0, 0.45); overflow: hidden; }
 .lh-rank-bar > div { height: 100%; background: linear-gradient(180deg, #8dff8d, #26b83a); transition: width 0.3s; }
-.lh-rank-next { margin-top: 3px; font: 800 10px/1 system-ui, sans-serif; color: #fff; opacity: 0.85; }
+.lh-rank-next { margin-top: 3px; font: 800 10px/1 var(--ui-font); color: #fff; opacity: 0.85; }
 .lh-rank-i {
   position: absolute;
   top: 5px;
@@ -221,7 +222,7 @@
   border-radius: 16px;
   background: linear-gradient(180deg, #2a2f4d, #14172b);
   color: #fff;
-  font: 900 14px/1 'Arial Rounded MT Bold', system-ui, sans-serif;
+  font: 900 14px/1 var(--ui-font);
   box-shadow: 0 3px 0 rgba(0, 0, 0, 0.5), inset 0 0 0 1.5px rgba(255, 255, 255, 0.22);
 }
 .cx-coin { flex: none; width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #fff3a0, #f0a416 75%); border: 2px solid var(--ink); font: 900 12px/16px system-ui; text-align: center; color: #7a4a00; text-shadow: none; }
@@ -243,30 +244,30 @@
   align-items: center;
   gap: 1px;
   touch-action: manipulation;
-  font-family: 'Arial Rounded MT Bold', system-ui, sans-serif;
+  font-family: var(--ui-font);
 }
 .lh-slot:active { transform: translateY(2px); }
 .lh-slot .pt-plate { border-width: 2px; box-shadow: none; }
-.lh-slot-n { position: absolute; top: 1px; left: 5px; font: 900 11px/1 system-ui; color: #fff; text-shadow: 0 1px 0 #000, 1px 0 0 #000, -1px 0 0 #000, 0 -1px 0 #000; z-index: 1; }
-.lh-slot-cost { font: 900 12px/1 'Arial Rounded MT Bold', system-ui, sans-serif; color: #ffe85a; text-shadow: -1px -1px 0 var(--ink), 1px -1px 0 var(--ink), -1px 1px 0 var(--ink), 1px 1px 0 var(--ink); }
+.lh-slot-n { position: absolute; top: 1px; left: 5px; font: 900 11px/1 var(--ui-font); color: #fff; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45); paint-order: stroke fill; -webkit-text-stroke: 1.6px var(--ink); z-index: 1; }
+.lh-slot-cost { font: 900 12px/1 var(--ui-font); color: #ffe85a; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45); paint-order: stroke fill; -webkit-text-stroke: 1.8px var(--ink); }
 .lh-slot.empty { background: rgba(10, 12, 30, 0.55); border-style: dashed; border-color: rgba(255, 255, 255, 0.55); min-height: 72px; justify-content: center; box-shadow: none; }
-.lh-slot.empty b { font: 900 22px/1 system-ui; color: rgba(255, 255, 255, 0.75); }
+.lh-slot.empty b { font: 900 22px/1 var(--ui-font); color: rgba(255, 255, 255, 0.75); }
 
 /* окна HUD */
-.lh-sec { font: 900 14px/1.2 'Arial Rounded MT Bold', system-ui, sans-serif; color: #fff; text-shadow: -1.5px -1.5px 0 var(--ink), 1.5px -1.5px 0 var(--ink), -1.5px 1.5px 0 var(--ink), 1.5px 1.5px 0 var(--ink); }
-.lh-box { background: rgba(8, 20, 70, 0.55); border: 3px solid var(--ink); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px; font: 700 13px/1.35 system-ui, sans-serif; }
-.lh-log-ver { font: 900 15px/1.2 'Arial Rounded MT Bold', system-ui, sans-serif; color: #ffe85a; }
+.lh-sec { font: 900 14px/1.2 var(--ui-font); color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45); paint-order: stroke fill; -webkit-text-stroke: 1.8px var(--ink); }
+.lh-box { background: rgba(8, 20, 70, 0.55); border: 3px solid var(--ink); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px; font: 700 13px/1.35 var(--ui-font); }
+.lh-log-ver { font: 900 15px/1.2 var(--ui-font); color: #ffe85a; }
 .lh-log-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; }
-.lh-rank-row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 10px; background: rgba(255, 255, 255, 0.1); font: 800 13px/1.3 system-ui, sans-serif; }
+.lh-rank-row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 10px; background: rgba(255, 255, 255, 0.1); font: 800 13px/1.3 var(--ui-font); }
 .lh-rank-row.cur { background: linear-gradient(180deg, #ffe45c, #f0a416); color: #3a2300; }
 .lh-qm-maps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.lh-qm-map { padding: 8px; border: 3px solid var(--ink); border-radius: 14px; background: linear-gradient(180deg, #2a2f4d, #14172b); color: #fff; display: flex; flex-direction: column; gap: 3px; align-items: center; font: 900 14px/1.2 'Arial Rounded MT Bold', system-ui, sans-serif; touch-action: manipulation; }
-.lh-qm-map small { font: 700 11px/1.2 system-ui; opacity: 0.8; }
+.lh-qm-map { padding: 8px; border: 3px solid var(--ink); border-radius: 14px; background: linear-gradient(180deg, #2a2f4d, #14172b); color: #fff; display: flex; flex-direction: column; gap: 3px; align-items: center; font: 900 14px/1.2 var(--ui-font); touch-action: manipulation; }
+.lh-qm-map small { font: 700 11px/1.2 var(--ui-font); opacity: 0.8; }
 .lh-qm-map.on { background: linear-gradient(180deg, #5fe06a, #1f9a34); box-shadow: 0 0 0 3px #fff; }
 .lh-qm-map.locked { opacity: 0.5; }
 .lh-qm-diffs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .lh-qm-diffs .cx-btn { min-height: 52px; flex-direction: column; gap: 2px; }
-.lh-qm-diffs small { font: 800 10px/1 system-ui; opacity: 0.9; text-shadow: none; }
+.lh-qm-diffs small { font: 800 10px/1 var(--ui-font); opacity: 0.9; text-shadow: none; }
 
 /* ── Адаптив ── */
 @media (max-width: 520px) {
@@ -285,4 +286,135 @@
   .lh-slot { width: 52px; }
   .lh-slot.empty { min-height: 66px; }
   .lh-bottom { bottom: calc(var(--sab) + 6px); }
+}
+
+/* ══════════ БЛОК 4: чистый шрифт, лобби-HUD и окна в стиле TTD ══════════ */
+.lh, .lb-modal, .bh { font-family: var(--ui-font); }
+.cx-btn small, .cx-coin, .lh-rank-next, .lh-qm-map small { -webkit-text-stroke: 0; }
+.cx-pill { -webkit-text-stroke: 2.4px var(--ink); }
+.cx-coin { width: 22px; height: 22px; font-size: 13px; line-height: 18px; }
+.cx-gem { width: 16px; height: 16px; }
+.cx-cup { width: 22px; height: 22px; }
+
+/* верхний ряд: компактные тёмные плашки */
+.lh-tl { gap: 6px; }
+.lh-tl .cx-btn {
+  min-height: 38px;
+  height: 38px;
+  min-width: 38px;
+  padding: 0 10px;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-radius: 12px;
+  background: rgba(15, 18, 30, 0.85);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+  font-size: 13px;
+  -webkit-text-stroke: 0;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+}
+.lh-tl .cx-btn::before { display: none; }
+.lh-tl .cx-btn:active { transform: translateY(2px); box-shadow: none; }
+.lh-tl .cx-btn .cx-ico { width: 22px; height: 22px; }
+.lh-left { top: calc(var(--sat) + 60px); }
+
+/* левая панель: иконка сверху (~75%), подпись строго снизу */
+.cx-sq { width: 56px; height: 56px; padding: 3px 0 2px; gap: 0; justify-content: space-between; }
+.cx-sq .cx-ico { width: auto; height: 72%; aspect-ratio: 1; }
+.cx-sq span { flex: none; height: 13px; font-size: 10px; line-height: 13px; -webkit-text-stroke: 1.6px var(--ink); }
+@media (max-width: 520px), (max-height: 460px) {
+  .cx-sq { width: 48px; height: 48px; }
+  .cx-sq span { height: 11px; font-size: 9px; line-height: 11px; -webkit-text-stroke: 1.4px var(--ink); }
+}
+
+/* ранг: тёмная карточка, зелёно-оранжевая шкала, зелёная кнопка i */
+.lh-rank-card { background: rgba(15, 18, 30, 0.85); border: 2px solid rgba(255, 255, 255, 0.2); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45); }
+.lh-rank-name { font-size: 14px; }
+.lh-rank-bar { height: 14px; border-color: var(--ink); background: rgba(0, 0, 0, 0.55); }
+.lh-rank-bar > div { background: linear-gradient(90deg, #3fd84f, #ffb42e); }
+.lh-rank-i {
+  top: 4px;
+  right: 5px;
+  width: 26px;
+  height: 26px;
+  background: radial-gradient(circle at 50% 30%, #8dff8d, #1f9a34 75%);
+  color: #fff;
+  font: 900 15px/1 var(--ui-font);
+}
+
+/* валюта и слоты */
+.cx-pill { height: 30px; background: rgba(15, 18, 30, 0.82); border: 2px solid rgba(255, 255, 255, 0.2); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45); }
+.lh-slot {
+  width: 64px;
+  padding: 3px 0 2px;
+  border: 2px solid var(--rc, #7a86a8);
+  background: rgba(14, 18, 32, 0.72);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5), inset 0 0 12px color-mix(in srgb, var(--rc, #7a86a8) 40%, transparent);
+}
+.lh-slot .pt-plate { width: 54px !important; height: 54px !important; background: transparent; border: 0; }
+.lh-slot .pt-img { width: 100%; height: 100%; }
+.lh-slot.empty { background: rgba(14, 18, 32, 0.55); border-style: dashed; border-color: rgba(255, 255, 255, 0.45); min-height: 76px; }
+@media (max-width: 520px) { .lh-slot { width: 58px; } .lh-slot .pt-plate { width: 48px !important; height: 48px !important; } }
+@media (max-height: 460px) and (orientation: landscape) {
+  .lh-slot { width: 56px; }
+  .lh-slot .pt-plate { width: 44px !important; height: 44px !important; }
+  .lh-slot.empty { min-height: 64px; }
+}
+
+/* окна: небесно-голубой стиль, заголовок на рамке, красный ✕ на углу */
+.lb-modal { padding-right: calc(var(--sar) + 18px); padding-top: calc(var(--sat) + 22px); }
+.lb-modal .lb-card {
+  position: relative;
+  overflow: visible;
+  max-height: min(90dvh, calc(100dvh - var(--sat) - var(--sab) - 44px));
+  background:
+    radial-gradient(rgba(255, 255, 255, 0.16) 2px, transparent 2.6px) 0 0 / 18px 18px,
+    linear-gradient(180deg, #3fb4ff, #1b7be8);
+  border: 4px solid var(--ink);
+  border-radius: 22px;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.45), inset 0 0 0 3px #fff;
+}
+.lb-modal .lb-card-head {
+  position: absolute;
+  top: -22px;
+  left: 14px;
+  right: 54px;
+  display: block;
+  padding: 0;
+  background: none;
+  border: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+.lb-modal .lb-card-head h2 {
+  display: inline-block;
+  transform: rotate(-1.5deg);
+  font: 900 24px/1.1 var(--ui-font);
+  -webkit-text-stroke: 4px var(--ink);
+  max-width: 100%;
+}
+.lb-modal .lb-x {
+  position: absolute;
+  top: -18px;
+  right: -14px;
+  width: 42px;
+  height: 42px;
+  min-width: 42px;
+  min-height: 42px;
+  padding: 0;
+  pointer-events: auto;
+  z-index: 3;
+  font: 900 20px/1 var(--ui-font);
+  -webkit-text-stroke: 0;
+}
+.lb-modal .lb-card-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 26px 14px 14px;
+  border-radius: 18px;
+}
+@media (max-height: 460px) {
+  .lb-modal { padding-top: calc(var(--sat) + 20px); }
+  .lb-modal .lb-card-head h2 { font-size: 20px; -webkit-text-stroke: 3.4px var(--ink); }
+  .lb-modal .lb-x { width: 36px; height: 36px; min-width: 36px; min-height: 36px; top: -16px; right: -12px; }
+  .lb-modal .lb-card-body { padding: 20px 8px 8px; gap: 6px; }
 }
