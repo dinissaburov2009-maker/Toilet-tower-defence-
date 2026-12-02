@@ -27,11 +27,11 @@ const LIGHTING: Record<LightingPreset, LightingConfig> = {
     background: 0xbfe6ff,
     hemiSky: 0xbfe0ff,
     hemiGround: 0x6a8a4a,
-    hemiIntensity: 1.25,
+    hemiIntensity: 1.15,
     sunColor: 0xfff1d6,
-    sunIntensity: 3.0,
+    sunIntensity: 2.1,
     sunOffset: [22, 34, 14],
-    exposure: 1.0,
+    exposure: 0.98,
     envIntensity: 0.75,
     sky: 'day',
   },
@@ -88,9 +88,9 @@ interface PresetConfig {
 }
 
 export const PRESETS: Record<GraphicsPreset, PresetConfig> = {
-  high: { dprCap: 2, shadows: true, usePipeline: true, particles: 1 },
-  medium: { dprCap: 1.5, shadows: false, usePipeline: true, particles: 0.6 },
-  low: { dprCap: 1, shadows: false, usePipeline: false, particles: 0.3 },
+  high: { dprCap: 1.5, shadows: true, usePipeline: true, particles: 1 },
+  medium: { dprCap: 1.35, shadows: false, usePipeline: false, particles: 0.7 },
+  low: { dprCap: 1, shadows: false, usePipeline: false, particles: 0.35 },
 };
 
 interface RenderInfoLike {
@@ -120,6 +120,9 @@ export class Engine {
   private callbacks: FrameCallback[] = [];
   private resizeObserver: ResizeObserver;
   private elapsed = 0;
+  /** Статистика ПОСЛЕДНЕГО отрисованного кадра (снимается сразу после render). */
+  private lastDrawCalls = 0;
+  private lastTriangles = 0;
   private disposed = false;
   private readonly sunOffset = new THREE.Vector3(18, 30, 12);
 
@@ -155,7 +158,7 @@ export class Engine {
 
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.0;
+    this.renderer.toneMappingExposure = 0.98;
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(host);
@@ -276,7 +279,7 @@ export class Engine {
     scenePass.setMRT(mrt({ output, emissive }));
     const colorTex = scenePass.getTextureNode('output');
     const glowTex = scenePass.getTextureNode('emissive');
-    const bloomNode = bloom(glowTex, 1.15, 0.55, 0.0);
+    const bloomNode = bloom(glowTex, 0.34, 0.22, 0.72);
 
     const p = new THREE.RenderPipeline(this.renderer);
     p.outputNode = colorTex.add(bloomNode);
@@ -312,19 +315,25 @@ export class Engine {
       if (!this.rendering) return;
       this.sky.update(dt);
       this.sky.follow(this.camera);
+      // Пайплайн делает несколько проходов: авто-сброс info между ними обнулял бы счётчик.
+      // Сбрасываем вручную раз в кадр и снимаем значения СРАЗУ после отрисовки.
+      const info = this.renderer.info as unknown as { autoReset?: boolean; reset?: () => void };
+      if (info.autoReset !== false) info.autoReset = false;
+      info.reset?.();
       if (this.pipeline) this.pipeline.render();
       else this.renderer.render(this.scene, this.camera);
+      const r = this.renderer.info.render as unknown as RenderInfoLike;
+      this.lastDrawCalls = r.drawCalls ?? r.calls ?? 0;
+      this.lastTriangles = r.triangles ?? 0;
     });
   }
 
   getDrawCalls(): number {
-    const info = this.renderer.info.render as unknown as RenderInfoLike;
-    return info.drawCalls ?? info.calls ?? 0;
+    return this.lastDrawCalls;
   }
 
   getTriangles(): number {
-    const info = this.renderer.info.render as unknown as RenderInfoLike;
-    return info.triangles ?? 0;
+    return this.lastTriangles;
   }
 
   dispose(): void {
