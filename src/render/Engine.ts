@@ -36,6 +36,8 @@ export class Engine {
   backend: 'WebGPU' | 'WebGL2' = 'WebGL2';
   preset: GraphicsPreset = 'high';
   particleScale = 1;
+  /** false — кадр не рисуется (лобби без сцены): экономит батарею. Колбэки кадра продолжают работать. */
+  rendering = true;
 
   private pipeline: THREE.RenderPipeline | null = null;
   private callbacks: FrameCallback[] = [];
@@ -163,6 +165,7 @@ export class Engine {
       this.elapsed += dt;
       const cbs = this.callbacks;
       for (let i = 0; i < cbs.length; i++) cbs[i](dt, this.elapsed);
+      if (!this.rendering) return;
       if (this.pipeline) this.pipeline.render();
       else this.renderer.render(this.scene, this.camera);
     });
