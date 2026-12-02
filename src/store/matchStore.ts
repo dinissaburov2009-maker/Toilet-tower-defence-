@@ -58,6 +58,9 @@ export interface MatchOutcome {
 
 export type Counts = Record<UnitId, number>;
 
+/** Режим камеры боя. */
+export type CamMode = 'char' | 'view';
+
 interface MatchData {
   /** Живая симуляция (для рендера). UI её не использует. */
   sim: Simulation | null;
@@ -82,6 +85,9 @@ interface MatchData {
   boss: BossInfo | null;
   counts: Counts;
 
+  /** Камера боя: 'char' — бегаем аватаром (3-е лицо), 'view' — свободный тактический обзор сверху. */
+  camMode: CamMode;
+
   /** Режим установки: выбранный юнит из колоды. */
   placing: UnitId | null;
   selectedUid: number | null;
@@ -99,6 +105,9 @@ interface MatchActions {
 
   /** Вызывать из рендер-цикла каждый кадр; снимок обновляется с троттлингом. */
   sync(sim: Simulation, force?: boolean): void;
+
+  setCamMode(mode: CamMode): void;
+  toggleCamMode(): void;
 
   startPlacing(id: UnitId): void;
   cancelPlacing(): void;
@@ -210,6 +219,7 @@ const IDLE: MatchData = {
   enemyCount: 0,
   boss: null,
   counts: emptyCounts(),
+  camMode: 'char',
   placing: null,
   selectedUid: null,
   selected: null,
@@ -320,6 +330,14 @@ export const useMatchStore = create<MatchState>()((set, get) => {
 
       if (Object.keys(patch).length > 0) set(patch);
       if (ended) finalize(false);
+    },
+
+    setCamMode: (mode) => {
+      if (get().camMode !== mode) set({ camMode: mode });
+    },
+
+    toggleCamMode: () => {
+      set({ camMode: get().camMode === 'char' ? 'view' : 'char' });
     },
 
     startPlacing: (id) => {
