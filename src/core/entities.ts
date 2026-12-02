@@ -59,6 +59,8 @@ export class Enemy {
   healClock = 0;
   stunClock = 0;
   dashing = false;
+  /** Вспышка попадания 0..1 (рендер: белое мерцание через instanceColor). Затухает в CombatSystem. */
+  hitFlash = 0;
 }
 
 export class Tower {
