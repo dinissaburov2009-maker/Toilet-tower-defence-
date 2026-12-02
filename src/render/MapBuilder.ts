@@ -309,7 +309,7 @@ const KEEP_OUT: Array<[number, number, number, number]> = [
   [3, 7, 19.6, 24],
 ];
 
-/** Деревья и кусты (InstancedMesh: ствол + две кроны), кольцо вокруг поля + дальний лес. */
+/** Деревья и кусты (InstancedMesh: ствол + ветви + 4 яруса кроны), кольцо вокруг поля + дальний лес. */
 function addTrees(bd: Build, def: MapDef, theme: Theme, avoid: Array<[number, number, number]>): void {
   interface Spot {
     x: number;
@@ -378,56 +378,107 @@ function addTrees(bd: Build, def: MapDef, theme: Theme, avoid: Array<[number, nu
     spots.push({ x, z, s: 1.3 + hash(i + 200) * 0.9, tree: true, solid: false });
   }
 
+  // Пышные деревья: ствол + 2 ветви + 4 скруглённых яруса (тёмный снизу -> светлый сверху).
+  // Всего 3 InstancedMesh на все деревья (ствол, ветви, кроны), цвет яруса — через instanceColor.
   const trees = spots.filter((p) => p.tree);
-  const trunkGeo = new THREE.CylinderGeometry(0.2, 0.3, 1.7, 7);
-  const crownGeo = new THREE.IcosahedronGeometry(1, 1);
-  const trunkMat = new THREE.MeshStandardNodeMaterial({ color: 0x6b4a2a, roughness: 0.9, metalness: 0 });
-  const crownMat = new THREE.MeshStandardNodeMaterial({ color: 0xffffff, roughness: 0.75, metalness: 0, flatShading: true });
+  const bushCount = spots.length - trees.length;
+  // [радиус, высота центра, сжатие по Y]
+  const TIERS: Array<[number, number, number]> = [
+    [1.7, 2.1, 0.82],
+    [1.4, 3.0, 0.8],
+    [1.1, 3.8, 0.8],
+    [0.75, 4.5, 0.85],
+  ];
+  const TIER_SHADE = [0.6, 0.8, 1.0, 1.0];
+  const TIER_LIGHT = [0, 0, 0, 0.2];
+  // дальний лес — 3 яруса (без верхушки), ближние деревья — 4
+  const crownTotal = trees.reduce((n, p) => n + (p.solid ? TIERS.length : TIERS.length - 1), 0) + bushCount;
+  const trunkGeo = new THREE.CylinderGeometry(0.2, 0.3, 1.9, 8);
+  const branchGeo = new THREE.CylinderGeometry(0.07, 0.12, 1.0, 6);
+  const crownGeo = new THREE.SphereGeometry(1, 10, 7);
+  const trunkMat = new THREE.MeshStandardNodeMaterial({ color: 0x6b4423, roughness: 0.9, metalness: 0 });
+  const crownMat = new THREE.MeshStandardNodeMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0 });
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, Math.max(1, trees.length));
-  const crowns = new THREE.InstancedMesh(crownGeo, crownMat, Math.max(1, trees.length * 2 + spots.length - trees.length));
+  const branches = new THREE.InstancedMesh(branchGeo, trunkMat, Math.max(1, trees.length * 2));
+  const crowns = new THREE.InstancedMesh(crownGeo, crownMat, Math.max(1, crownTotal));
   trunks.castShadow = true;
+  branches.castShadow = true;
   crowns.castShadow = true;
-  crowns.receiveShadow = true;
+  crowns.receiveShadow = false;
 
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
-  const up = new THREE.Vector3(0, 1, 0);
+  const qa = new THREE.Quaternion();
+  const qb = new THREE.Quaternion();
+  const AX_Y = new THREE.Vector3(0, 1, 0);
+  const AX_Z = new THREE.Vector3(0, 0, 1);
   const pos = new THREE.Vector3();
   const sc = new THREE.Vector3();
   const col = new THREE.Color();
+  const white = new THREE.Color(1, 1, 1);
   let ti = 0;
+  let bi = 0;
   let ci = 0;
-  const putCrown = (x: number, y: number, z: number, sx: number, sy: number, i: number): void => {
-    q.setFromAxisAngle(up, hash(i * 5 + 9) * 6.28);
+  const putCrown = (x: number, y: number, z: number, rx: number, ry: number, hex: number, tier: number): void => {
+    q.identity();
     pos.set(x, y, z);
-    sc.set(sx, sy, sx);
+    sc.set(rx, ry, rx);
     m.compose(pos, q, sc);
     crowns.setMatrixAt(ci, m);
-    col.setHex(theme.leaf[i % 3]);
+    col.setHex(hex).multiplyScalar(TIER_SHADE[tier]);
+    if (TIER_LIGHT[tier] > 0) col.lerp(white, TIER_LIGHT[tier]);
     crowns.setColorAt(ci, col);
     ci++;
   };
   spots.forEach((p, i) => {
     if (p.tree) {
+      const s = p.s;
+      const hex = theme.leaf[i % 3];
       q.identity();
-      pos.set(p.x, 0.85 * p.s, p.z);
-      sc.set(p.s, p.s, p.s);
-      m.compose(pos, q, sc);
+      sc.set(s, s, s);
+      m.compose(pos.set(p.x, 0.95 * s, p.z), q, sc);
       trunks.setMatrixAt(ti++, m);
-      putCrown(p.x, 2.35 * p.s, p.z, 1.25 * p.s, 1.05 * p.s, i);
-      putCrown(p.x + 0.1 * p.s, 3.25 * p.s, p.z, 0.85 * p.s, 0.8 * p.s, i + 1);
-      if (p.solid) bd.col(p.x, p.z, 1.6 * p.s, 1.6 * p.s, 4 * p.s);
+      // две ветви под кроной
+      qa.setFromAxisAngle(AX_Y, hash(i * 3 + 1) * Math.PI * 2);
+      for (let k2 = 0; k2 < 2; k2++) {
+        const tilt = k2 === 0 ? 0.75 : -0.75;
+        qb.setFromAxisAngle(AX_Z, tilt);
+        q.copy(qa).multiply(qb);
+        pos.set(-Math.sin(tilt) * 0.5 * s, Math.cos(tilt) * 0.5 * s, 0).applyQuaternion(qa);
+        pos.x += p.x;
+        pos.y += 1.3 * s;
+        pos.z += p.z;
+        sc.set(s, s, s);
+        m.compose(pos, q, sc);
+        branches.setMatrixAt(bi++, m);
+      }
+      const tiers = p.solid ? TIERS.length : TIERS.length - 1;
+      for (let t2 = 0; t2 < tiers; t2++) {
+        const [r, ty, flat] = TIERS[t2];
+        putCrown(
+          p.x + (hash(i * 7 + t2) - 0.5) * 0.35 * s,
+          ty * s,
+          p.z + (hash(i * 11 + t2) - 0.5) * 0.35 * s,
+          r * s,
+          r * s * flat,
+          hex,
+          t2,
+        );
+      }
+      if (p.solid) bd.col(p.x, p.z, 1.6 * s, 1.6 * s, 4 * s);
     } else {
-      putCrown(p.x, 0.32, p.z, p.s, p.s * 0.75, i);
+      putCrown(p.x, 0.32, p.z, p.s, p.s * 0.75, theme.leaf[i % 3], 2);
     }
   });
   trunks.count = ti;
+  branches.count = bi;
   crowns.count = ci;
   trunks.instanceMatrix.needsUpdate = true;
+  branches.instanceMatrix.needsUpdate = true;
   crowns.instanceMatrix.needsUpdate = true;
   if (crowns.instanceColor) crowns.instanceColor.needsUpdate = true;
-  bd.root.add(trunks, crowns);
-  bd.disposables.push(trunkGeo, crownGeo, trunkMat, crownMat, trunks, crowns);
+  bd.root.add(trunks, branches, crowns);
+  bd.disposables.push(trunkGeo, branchGeo, crownGeo, trunkMat, crownMat, trunks, branches, crowns);
 }
 
 /** Смотровые площадки со ступенями и стопки ящиков (на них можно запрыгнуть). */
@@ -480,7 +531,7 @@ function addRoad(bd: Build, def: MapDef, base: string, edgeCol: string, dash: st
   bd.disposables.push(tex, mat);
   const { b } = bd.group(0, 0, 0, 0, false);
   const half = def.roadHalfWidth;
-  const edge = glowMat(neon, 2.2);
+  const edge = glowMat(neon, 1.1);
   for (let i = 0; i < def.path.length - 1; i++) {
     const a = def.path[i];
     const c = def.path[i + 1];
@@ -604,7 +655,7 @@ function buildNeonCity(bd: Build, def: MapDef): void {
     metalness: 0.3,
     emissive: 0xffffff,
     emissiveMap: winTex,
-    emissiveIntensity: 1.25,
+    emissiveIntensity: 0.55,
   });
   bd.disposables.push(winTex, winMat);
   const sky = bd.group(0, 0, 0, 0, false);
