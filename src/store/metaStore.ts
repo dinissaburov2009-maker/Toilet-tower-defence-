@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { UNITS, UNIT_IDS, LOADOUT_SLOTS, PITY_GODLY, PITY_MYTHIC, RARITY_CHANCE, STARTER_UNITS, unitsByRarity } from '../core/data/units';
 import { MAP_IDS } from '../core/data/maps';
+import { WIN_XP, XP_PER_KILL, XP_PER_WAVE, rankBonus, rankIndexFor, RANKS } from '../core/data/ranks';
 import { ENEMY_IDS } from '../core/data/enemies';
 import { QUESTS, QUEST_IDS, isQuestDone, type BoosterKind, type QuestDef, type QuestInput } from '../core/data/quests';
 import type { Difficulty, EnemyId, MapId, Rarity, UnitId } from '../core/types';
@@ -60,15 +61,35 @@ export type CrateCount = 1 | 3 | 10;
 export const crateCost = (def: CrateDef, count: CrateCount): number =>
   count === 10 ? def.cost10 : count === 3 ? Math.round(def.cost * 3 * 0.95) : def.cost;
 
-/** Удача (2x Luck): вдвое больше шанс Epic+, остальное пересчитано до 100%. */
-export function luckChance(c: Record<Rarity, number>): Record<Rarity, number> {
+/** Умножает шанс Epic+ в mul раз, остальное пересчитано до 100%. */
+export function boostChance(c: Record<Rarity, number>, mul: number): Record<Rarity, number> {
   const hiBase = c.epic + c.mythic + c.godly;
-  if (hiBase <= 0) return c;
-  const hi = Math.min(100, hiBase * 2);
+  if (hiBase <= 0 || mul === 1) return c;
+  const hi = Math.min(100, hiBase * mul);
   const f = hi / hiBase;
   const lo = c.basic + c.rare;
   const k = lo > 0 ? (100 - hi) / lo : 0;
   return { basic: c.basic * k, rare: c.rare * k, epic: c.epic * f, mythic: c.mythic * f, godly: c.godly * f };
+}
+
+/** Удача (2x Luck): вдвое больше шанс Epic+. */
+export const luckChance = (c: Record<Rarity, number>): Record<Rarity, number> => boostChance(c, 2);
+
+/** Итоговые шансы ящика: бустер 2x Luck и пассивная удача ранга. */
+export function effectiveChance(base: Record<Rarity, number>, luckBoost: boolean, xp: number): Record<Rarity, number> {
+  return boostChance(base, (luckBoost ? 2 : 1) * rankBonus(xp).luckMul);
+}
+
+/** Редкости, для которых доступен Auto Sell. */
+export type AutoSellRarity = 'basic' | 'rare' | 'epic';
+export const AUTO_SELL_RARITIES: AutoSellRarity[] = ['basic', 'rare', 'epic'];
+
+/** Сколько копий юнита можно продать: стартовые и экипированные оставляют 1 копию. */
+export function sellableOf(copies: Partial<Record<UnitId, number>>, loadout: UnitId[], id: UnitId): number {
+  const c = copies[id] ?? 0;
+  if (c <= 0) return 0;
+  const keep = loadout.includes(id) || STARTER_UNITS.includes(id) ? 1 : 0;
+  return Math.max(0, c - keep);
 }
 
 /** Бустеры: покупаются в Shop, активируются во вкладке Items на 15 минут. */
@@ -111,8 +132,12 @@ export interface SummonResult {
   unitId: UnitId;
   rarity: Rarity;
   isNew: boolean;
-  /** Монеты, выданные за дубликат (0 для новых). */
+  /** Монеты, полученные за автопродажу копии (0, если копия сохранена). */
   refund: number;
+  /** Копия сразу продана (Auto Sell). */
+  sold: boolean;
+  /** Сколько копий юнита в коллекции после призыва. */
+  copies: number;
 }
 
 export interface Pity {
@@ -137,6 +162,10 @@ export interface MatchStats {
 export interface MatchRewardInfo {
   coins: number;
   gems: number;
+  /** XP, начисленный за матч. */
+  xp: number;
+  /** Название нового ранга, если он вырос, иначе null. */
+  rankUp: string | null;
   unlockedMap: MapId | null;
   newBestWave: boolean;
 }
@@ -152,6 +181,10 @@ interface ProfileData {
   coins: number;
   gems: number;
   owned: UnitId[];
+  /** Экземпляры: сколько копий каждого юнита (у каждого из owned >= 1). */
+  copies: Partial<Record<UnitId, number>>;
+  /** Автопродажа новых копий при призыве. */
+  autoSell: Record<AutoSellRarity, boolean>;
   loadout: UnitId[];
   cleared: Record<string, true>;
   bestEndless: Partial<Record<MapId, number>>;
@@ -166,8 +199,8 @@ interface ProfileData {
   stats: Stats;
   /** Забранные квесты (id -> true). */
   questsClaimed: Record<string, true>;
-  /** Очки ранга из квестов (временный ранг, см. ui/rank.ts). */
-  rankXp: number;
+  /** Опыт игрока (ранг — core/data/ranks.ts). */
+  xp: number;
   /** Враги, убитые хотя бы раз (открыты в Index). */
   seenEnemies: EnemyId[];
   /** Бустеры в запасе. */
@@ -186,8 +219,12 @@ interface MetaActions {
   /** Добавить в первый свободный слот или убрать, если уже в колоде. */
   toggleLoadout(id: UnitId): boolean;
   summon(count: CrateCount, rng?: () => number, crate?: CrateKind): SummonResult[] | null;
-  /** Продать юнитов из коллекции (не стартовых и не в колоде). Возвращает полученные монеты. */
+  /** Продать копии выбранных юнитов (см. sellableOf). Возвращает полученные монеты. */
   sellUnits(ids: UnitId[]): number;
+  copiesOf(id: UnitId): number;
+  setAutoSell(rarity: AutoSellRarity, on: boolean): void;
+  /** Множитель стартового Cash от ранга (1 = без бонуса). */
+  startCashMul(): number;
   /** Очистить колоду. */
   clearLoadout(): void;
   /** Купить бустеры за монеты или гемы. */
@@ -212,8 +249,9 @@ interface MetaActions {
 
 export type MetaState = ProfileData & MetaActions;
 
-const SAVE_KEY = 'ttd_profile_v1';
-const VERSION = 1;
+const SAVE_KEY = 'ttd_profile_v2';
+const LEGACY_KEY = 'ttd_profile_v1';
+const VERSION = 2;
 
 interface SavedBlob {
   v: number;
@@ -225,6 +263,8 @@ function defaults(): ProfileData {
     coins: START_COINS,
     gems: START_GEMS,
     owned: [...STARTER_UNITS],
+    copies: Object.fromEntries(STARTER_UNITS.map((u) => [u, 1])) as Partial<Record<UnitId, number>>,
+    autoSell: { basic: true, rare: true, epic: true },
     loadout: [...STARTER_UNITS],
     cleared: {},
     bestEndless: {},
@@ -238,7 +278,7 @@ function defaults(): ProfileData {
     showFps: false,
     stats: { kills: 0, wavesCleared: 0, wins: 0, summons: 0 },
     questsClaimed: {},
-    rankXp: 0,
+    xp: 0,
     seenEnemies: [],
     boosters: { coins: 0, luck: 0 },
     boostUntil: { coins: 0, luck: 0 },
@@ -263,7 +303,17 @@ function sanitize(raw: Partial<ProfileData> | undefined): ProfileData {
 
   const owned = Array.isArray(raw.owned) ? raw.owned.filter(isUnitId) : [];
   for (const s of STARTER_UNITS) if (!owned.includes(s)) owned.push(s);
+  const copiesRaw: Partial<Record<UnitId, number>> = raw.copies && typeof raw.copies === 'object' ? raw.copies : {};
+  for (const id of UNIT_IDS) if (num(copiesRaw[id], 0) >= 1 && !owned.includes(id)) owned.push(id);
   const ownedSet = Array.from(new Set(owned));
+  const copies: Partial<Record<UnitId, number>> = {};
+  for (const id of ownedSet) copies[id] = Math.min(9999, Math.max(1, Math.floor(num(copiesRaw[id], 1))));
+  const asRaw = raw.autoSell && typeof raw.autoSell === 'object' ? raw.autoSell : undefined;
+  const autoSell = {
+    basic: asRaw ? asRaw.basic !== false : true,
+    rare: asRaw ? asRaw.rare !== false : true,
+    epic: asRaw ? asRaw.epic !== false : true,
+  };
 
   const loadoutRaw = Array.isArray(raw.loadout) ? raw.loadout.filter(isUnitId) : d.loadout;
   const loadout = Array.from(new Set(loadoutRaw)).filter((u) => ownedSet.includes(u)).slice(0, LOADOUT_SLOTS);
@@ -286,6 +336,8 @@ function sanitize(raw: Partial<ProfileData> | undefined): ProfileData {
     coins: Math.floor(num(raw.coins, d.coins)),
     gems: Math.floor(num(raw.gems, d.gems)),
     owned: ownedSet,
+    copies,
+    autoSell,
     loadout,
     cleared,
     bestEndless,
@@ -307,7 +359,7 @@ function sanitize(raw: Partial<ProfileData> | undefined): ProfileData {
       summons: Math.floor(num(raw.stats?.summons, 0)),
     },
     questsClaimed: sanitizeClaimed(raw.questsClaimed),
-    rankXp: Math.floor(num(raw.rankXp, 0)),
+    xp: Math.floor(num(raw.xp, 0)),
     seenEnemies: Array.isArray(raw.seenEnemies) ? Array.from(new Set(raw.seenEnemies.filter(isEnemyId))) : [],
     boosters: {
       coins: Math.floor(num(raw.boosters?.coins, 0)),
@@ -320,10 +372,27 @@ function sanitize(raw: Partial<ProfileData> | undefined): ProfileData {
   };
 }
 
+/** Старое сохранение v1: у каждого юнита одна копия; XP = прежний «временный» счёт ранга, чтобы ранг не упал. */
+function migrateV1(data: Partial<ProfileData> & { rankXp?: number }): Partial<ProfileData> {
+  const owned = Array.isArray(data.owned) ? data.owned.filter(isUnitId) : [];
+  let endless = 0;
+  if (data.bestEndless && typeof data.bestEndless === 'object') {
+    for (const m of MAP_IDS) endless += num(data.bestEndless[m], 0);
+  }
+  const clearedCount = data.cleared && typeof data.cleared === 'object' ? Object.keys(data.cleared).length : 0;
+  const xp = clearedCount * 30 + endless * 6 + new Set(owned).size * 12 + num(data.rankXp, 0);
+  return { ...data, xp: Math.floor(xp) };
+}
+
 function load(): ProfileData {
   const blob = loadJSON<SavedBlob>(SAVE_KEY);
-  if (!blob || typeof blob !== 'object' || blob.v !== VERSION) return defaults();
-  return sanitize(blob.data);
+  if (blob && typeof blob === 'object' && blob.v === VERSION) return sanitize(blob.data);
+  // миграция: v1 остаётся в хранилище нетронутым как резервная копия
+  const old = loadJSON<{ v: number; data: Partial<ProfileData> & { rankXp?: number } }>(LEGACY_KEY);
+  if (old && typeof old === 'object' && old.v === 1 && old.data && typeof old.data === 'object') {
+    return sanitize(migrateV1(old.data));
+  }
+  return defaults();
 }
 
 /** Локальная дата YYYY-MM-DD. */
@@ -414,9 +483,10 @@ export const useMetaStore = create<MetaState>()((set, get) => ({
     const def = CRATES[crate];
     const cost = crateCost(def, count);
     if ((def.currency === 'coins' ? s.coins : s.gems) < cost) return null;
-    const chance = s.boostUntil.luck > Date.now() ? luckChance(def.chance) : def.chance;
+    const chance = effectiveChance(def.chance, s.boostUntil.luck > Date.now(), s.xp);
     const pity: Pity = { ...s.pity };
     const owned = [...s.owned];
+    const copies = { ...s.copies };
     const out: SummonResult[] = [];
     let coins = s.coins - (def.currency === 'coins' ? cost : 0);
     for (let i = 0; i < count; i++) {
@@ -426,17 +496,24 @@ export const useMetaStore = create<MetaState>()((set, get) => ({
       pity.godly = rarity === 'godly' ? 0 : pity.godly + 1;
       const isNew = !owned.includes(unitId);
       let refund = 0;
-      if (isNew) owned.push(unitId);
-      else {
-        refund = DUPLICATE_COINS[UNITS[unitId].rarity];
+      let sold = false;
+      if (isNew) {
+        owned.push(unitId);
+        copies[unitId] = 1;
+      } else if (rarity !== 'mythic' && rarity !== 'godly' && s.autoSell[rarity]) {
+        refund = DUPLICATE_COINS[rarity];
         coins += refund;
+        sold = true;
+      } else {
+        copies[unitId] = (copies[unitId] ?? 1) + 1;
       }
-      out.push({ unitId, rarity, isNew, refund });
+      out.push({ unitId, rarity, isNew, refund, sold, copies: copies[unitId] ?? 1 });
     }
     set({
       gems: s.gems - (def.currency === 'gems' ? cost : 0),
       coins,
       owned,
+      copies,
       pity,
       stats: { ...s.stats, summons: s.stats.summons + count },
     });
@@ -445,15 +522,30 @@ export const useMetaStore = create<MetaState>()((set, get) => ({
 
   sellUnits: (ids) => {
     const s = get();
-    const sell = Array.from(new Set(ids)).filter(
-      (id) => s.owned.includes(id) && !s.loadout.includes(id) && !STARTER_UNITS.includes(id),
-    );
-    if (sell.length === 0) return 0;
+    const copies = { ...s.copies };
+    let owned = s.owned;
     let gain = 0;
-    for (const id of sell) gain += sellPrice(id);
-    set({ coins: s.coins + gain, owned: s.owned.filter((u) => !sell.includes(u)) });
+    for (const id of Array.from(new Set(ids))) {
+      const n = sellableOf(s.copies, s.loadout, id);
+      if (n <= 0) continue;
+      gain += sellPrice(id) * n;
+      const left = (copies[id] ?? 0) - n;
+      if (left > 0) copies[id] = left;
+      else {
+        delete copies[id];
+        owned = owned.filter((u) => u !== id);
+      }
+    }
+    if (gain === 0) return 0;
+    set({ coins: s.coins + gain, owned, copies });
     return gain;
   },
+
+  copiesOf: (id) => get().copies[id] ?? 0,
+
+  setAutoSell: (rarity, on) => set({ autoSell: { ...get().autoSell, [rarity]: on } }),
+
+  startCashMul: () => rankBonus(get().xp).cashMul,
 
   clearLoadout: () => set({ loadout: [] }),
 
@@ -509,7 +601,7 @@ export const useMetaStore = create<MetaState>()((set, get) => ({
     const patch: Partial<ProfileData> = {
       coins: s.coins + (r.coins ?? 0),
       gems: s.gems + (r.gems ?? 0),
-      rankXp: s.rankXp + (r.xp ?? 0),
+      xp: s.xp + (r.xp ?? 0),
       questsClaimed: { ...s.questsClaimed, [id]: true },
     };
     if (r.booster) patch.boosters = { ...s.boosters, [r.booster.kind]: s.boosters[r.booster.kind] + r.booster.count };
@@ -553,6 +645,10 @@ export const useMetaStore = create<MetaState>()((set, get) => ({
         newBestWave = true;
       }
     }
+    const wavesDone = won ? wave : Math.max(0, wave - 1);
+    const xp = Math.floor((match?.kills ?? 0) * XP_PER_KILL + wavesDone * XP_PER_WAVE + (won ? WIN_XP[diff] : 0));
+    const rankBefore = rankIndexFor(s.xp);
+    const rankAfter = rankIndexFor(s.xp + xp);
     const seen = match ? Array.from(new Set([...s.seenEnemies, ...match.killedTypes])) : s.seenEnemies;
     set({
       coins: s.coins + coins,
@@ -560,15 +656,16 @@ export const useMetaStore = create<MetaState>()((set, get) => ({
       cleared,
       bestEndless,
       seenEnemies: seen,
+      xp: s.xp + xp,
       stats: {
         ...s.stats,
         kills: s.stats.kills + (match?.kills ?? 0),
-        wavesCleared: s.stats.wavesCleared + (won ? wave : Math.max(0, wave - 1)),
+        wavesCleared: s.stats.wavesCleared + wavesDone,
         wins: s.stats.wins + (won ? 1 : 0),
       },
     });
     const unlockedMap = MAP_IDS.find((m) => !wasUnlocked.has(m) && get().isMapUnlocked(m)) ?? null;
-    return { coins, gems, unlockedMap, newBestWave };
+    return { coins, gems, xp, rankUp: rankAfter > rankBefore ? RANKS[rankAfter].name : null, unlockedMap, newBestWave };
   },
 
   setGraphics: (g) => set({ graphics: g }),
@@ -584,6 +681,8 @@ function snapshot(s: MetaState): ProfileData {
     coins: s.coins,
     gems: s.gems,
     owned: s.owned,
+    copies: s.copies,
+    autoSell: s.autoSell,
     loadout: s.loadout,
     cleared: s.cleared,
     bestEndless: s.bestEndless,
@@ -597,7 +696,7 @@ function snapshot(s: MetaState): ProfileData {
     showFps: s.showFps,
     stats: s.stats,
     questsClaimed: s.questsClaimed,
-    rankXp: s.rankXp,
+    xp: s.xp,
     seenEnemies: s.seenEnemies,
     boosters: s.boosters,
     boostUntil: s.boostUntil,

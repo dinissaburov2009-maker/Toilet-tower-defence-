@@ -54,6 +54,8 @@ export interface MatchOutcome {
   gems: number;
   unlockedMap: MapId | null;
   newBestWave: boolean;
+  xp: number;
+  rankUp: string | null;
 }
 
 export type Counts = Record<UnitId, number>;
@@ -248,6 +250,8 @@ export const useMatchStore = create<MatchState>()((set, get) => {
         gems,
         unlockedMap: applied.unlockedMap,
         newBestWave: applied.newBestWave,
+        xp: applied.xp,
+        rankUp: applied.rankUp,
       },
       placing: null,
       selectedUid: null,
@@ -261,7 +265,7 @@ export const useMatchStore = create<MatchState>()((set, get) => {
     startMatch: (mapId, difficulty) => {
       const meta = useMetaStore.getState();
       if (!meta.isMapUnlocked(mapId) || meta.loadout.length === 0) return false;
-      const sim = new Simulation(mapId, difficulty);
+      const sim = new Simulation(mapId, difficulty, meta.startCashMul());
       lastSyncAt = 0;
       set({
         ...IDLE,
