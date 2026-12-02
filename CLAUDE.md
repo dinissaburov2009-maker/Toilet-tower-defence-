@@ -36,7 +36,15 @@
 - [ ] Этап 2 — core/ + EnemyRenderer + VfxPool
   - [x] 2.1 types.ts + data/{units,enemies,maps}.ts
   - [x] 2.2 PathSystem + WaveSystem
-  - [ ] 2.3 Simulation + CombatSystem
+  - [x] 2.3 Simulation + CombatSystem (+ core/entities.ts: Enemy/Tower/Projectile/EV)
   - [ ] 2.4 EnemyRenderer + VfxPool
 - [ ] Этап 3 — ModelFactory + MapBuilder
 - [ ] Этап 4 — store/ + UI + App.tsx
+
+## API ядра (для render/ и store/)
+- `new Simulation(mapId, difficulty)`; каждый кадр `sim.update(realDt)`. Фикс. тик 20 Hz, `sim.alpha` — интерполяция.
+- Команды: `placeTower/upgradeTower/sellTower/setTargetMode`, `startNextWave`, `setSpeed(1|2|3)`, `setPaused`, `setAutoSkip`.
+- Проверки: `placeError(id,x,z)` -> 'cash'|'limit'|'blocked'|'over'|null, `nextUpgradeCost(t)`, `sellValue(t)`, `canStartWave`.
+- Состояние: `sim.enemies` (Enemy[], у каждого x,z,px,pz,heading,hp,maxHp,typeId), `sim.towers`, `sim.projectiles`, `sim.boss`, `cash/baseHp/wave/totalWaves/status`.
+- События VFX/звука: читать `sim.events[0..eventCount)` (коды в `EV`), затем `sim.clearEvents()`.
+- Beam-луч рисовать по `tower.beamEnemy` (не null = луч активен). Итог матча: `sim.result()`.
