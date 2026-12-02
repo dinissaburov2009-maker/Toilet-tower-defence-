@@ -122,9 +122,11 @@ interface LobbyProps {
   canPlay?: boolean;
   /** Дополнительный блок в конце прокручиваемой области (карточка установки PWA). */
   extra?: ReactNode;
+  /** Закрыть меню и вернуться на 3D-площадь. */
+  onClose?: () => void;
 }
 
-export function Lobby({ onGraphicsChange, canPlay = true, extra }: LobbyProps) {
+export function Lobby({ onGraphicsChange, canPlay = true, extra, onClose }: LobbyProps) {
   const coins = useMetaStore((s) => s.coins);
   const gems = useMetaStore((s) => s.gems);
   const loadout = useMetaStore((s) => s.loadout);
@@ -177,6 +179,18 @@ export function Lobby({ onGraphicsChange, canPlay = true, extra }: LobbyProps) {
         <div className="lb-cur">
           <span className="lb-chip coin">🪙 {fmtNum(coins)}</span>
           <span className="lb-chip gem">💎 {fmtNum(gems)}</span>
+          {onClose && (
+            <button
+              type="button"
+              className="lb-chip lb-walk"
+              onClick={() => {
+                uiClick();
+                onClose();
+              }}
+            >
+              🏃 Площадь
+            </button>
+          )}
         </div>
       </div>
 
