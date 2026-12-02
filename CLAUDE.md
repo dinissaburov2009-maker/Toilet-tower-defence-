@@ -37,8 +37,8 @@
   - [x] 2.1 types.ts + data/{units,enemies,maps}.ts
   - [x] 2.2 PathSystem + WaveSystem
   - [x] 2.3 Simulation + CombatSystem (+ core/entities.ts: Enemy/Tower/Projectile/EV)
-  - [x] 2.4 EnemyRenderer + VfxPool (+ EnemyPlaceholders.ts — временные модели, заменит ModelFactory)
-- [ ] Этап 3 — ModelFactory + MapBuilder + TowerRenderer
+  - [x] 2.4 EnemyRenderer + VfxPool
+- [x] Этап 3 — GeoBatch + ModelFactory + MapBuilder + TowerRenderer (+ превью-App.tsx; EnemyPlaceholders.ts удалён)
 - [ ] Этап 4 — store/ + UI + App.tsx
 
 ## API ядра (для render/ и store/)
@@ -59,3 +59,11 @@
 - `src/render/AssetLoader.ts`: GLTF + Draco + Meshopt + KTX2. Файл `public/models/<id>.glb` (id юнита/врага) подхватывается автоматически, если есть; иначе — процедурная модель.
 - `assets.init(engine.renderer)` один раз после создания Engine. Враги: `assets.applyEnemyModel(id, height, m => enemyRenderer.registerModel(id, m))`. Башни: `assets.instantiate(id, height)`.
 - Декодеры Draco/KTX2 грузятся с CDN (gstatic / jsdelivr, версия three зашита в BASIS_PATH).
+
+## Рендер-контракты (Этап 3)
+- `render/GeoBatch.ts`: `GeoBatch` (слияние примитивов по материалу, всё приводится к non-indexed), `stdMat()/glowMat()` — общие кэшируемые материалы (не dispose'ить), `disposeGeometries(root)`.
+- `ModelFactory.buildTower(unitId, level 1..5)` -> `TowerRig` (`root`, `yaw`, `update(t, sinceFire, stunned, aim, dt)`, `setShadows`, `dispose`). Модель строится в пространстве высотой 2.6 и масштабируется до `UnitDef.height`; морда/ствол смотрят в +Z, `yaw = tower.aim`. Уровни реально меняют модель (оружие, броня, ядра, кольца).
+- `ModelFactory.buildEnemyModel(enemyId)` -> `EnemyModel` (EnemyRenderer использует его по умолчанию; `.glb` подменяет через AssetLoader).
+- `MapBuilder.buildMap(mapId)` -> `{ root, background, heightAt, update(dt, elapsed), dispose }`. `heightAt` передавать в `EnemyRenderer.heightAt` (мост на reactor_hq). Объекты зон `blocked` привязаны к их индексам в `maps.ts` (neon_city: [0] ворота, [1] плаза, [2] киоск; reactor_hq: [0] портал, [1] база, [2] реактор A, [3] реактор B, [4] охлаждающий канал). При смене порядка `blocked` обновить MapBuilder.
+- `TowerRenderer(scene)`: `sync(sim, elapsed, dt)` каждый кадр после `sim.update`; `setGhost(unitId|null, x, z, valid)` — призрак + радиус; `setSelected(uid)` — радиус выбранной башни; `getPickables()` + `uidFromObject(obj)` — тап по башне через `TouchCamera.pick()`.
+- Порядок кадра: `cam.update` -> `sim.update` -> `enemyRenderer.sync` -> `towers.sync` -> `vfx.handleEvents` -> `vfx.update` -> звук по событиям -> `sim.clearEvents` -> `map.update`.
