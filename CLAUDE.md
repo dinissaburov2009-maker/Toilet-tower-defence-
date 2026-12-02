@@ -38,7 +38,7 @@
   - [x] 2.2 PathSystem + WaveSystem
   - [x] 2.3 Simulation + CombatSystem (+ core/entities.ts: Enemy/Tower/Projectile/EV)
   - [x] 2.4 EnemyRenderer + VfxPool (+ EnemyPlaceholders.ts — временные модели, заменит ModelFactory)
-- [ ] Этап 3 — ModelFactory + MapBuilder
+- [ ] Этап 3 — ModelFactory + MapBuilder + TowerRenderer
 - [ ] Этап 4 — store/ + UI + App.tsx
 
 ## API ядра (для render/ и store/)
