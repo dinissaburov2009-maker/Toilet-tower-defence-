@@ -8,6 +8,7 @@ import { TowerRenderer } from './render/TowerRenderer';
 import { buildMap } from './render/MapBuilder';
 import { buildLobby, type LobbyZone } from './render/LobbyMapBuilder';
 import { PlayerController } from './render/PlayerController';
+import { generatePortraits } from './render/PortraitRenderer';
 import { EV } from './core/entities';
 import type { MapId } from './core/types';
 import { sound } from './audio/SoundEngine';
@@ -15,6 +16,7 @@ import { useMatchStore } from './store/matchStore';
 import { useMetaStore, type GraphicsLevel } from './store/metaStore';
 import { BattleHud } from './ui/BattleHud';
 import { InstallCard } from './ui/InstallCard';
+import { LobbyHud } from './ui/LobbyHud';
 import { Lobby } from './ui/Lobby';
 import { SummonModal } from './ui/SummonModal';
 import { AfkHud, MatchModal, TradingModal } from './ui/ZoneModals';
@@ -52,6 +54,8 @@ export default function App() {
   /** Окно зоны (Summon / Matchmaking / Trading) и режим AFK World. */
   const [zoneModal, setZoneModal] = useState<ZoneModal | null>(null);
   const [afk, setAfk] = useState(false);
+  /** Открыто окно HUD лобби (Units, Settings, Matchmaking …): джойстик прячем. */
+  const [hudBusy, setHudBusy] = useState(false);
   const afkZoneRef = useRef<LobbyZone | null>(null);
 
   const sim = useMatchStore((s) => s.sim);
@@ -90,6 +94,8 @@ export default function App() {
         engine.scene.add(player.rig.root);
         gameRef.current = { eng: engine, cam, enemies, vfx, player };
         setReady(true);
+        // 3D-портреты юнитов/врагов: по одному за задачу, не блокируют кадр
+        void generatePortraits();
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
       }
@@ -377,11 +383,11 @@ export default function App() {
         <Lobby onGraphicsChange={applyGraphics} canPlay={ready} extra={<InstallCard />} onClose={() => setMenuOpen(false)} />
       ) : (
         <>
-          <button type="button" className="lb-menu-btn" onClick={() => setMenuOpen(true)}>
-            ☰ Меню
-          </button>
+          {zoneModal === null && (
+            <LobbyHud canPlay={ready} onGraphicsChange={applyGraphics} onOpenMenu={() => setMenuOpen(true)} onBusy={setHudBusy} />
+          )}
           <TouchControls
-            hidden={zoneModal !== null}
+            hidden={zoneModal !== null || hudBusy}
             onMove={(x, y) => gameRef.current?.player.setJoystick(x, y)}
             onJump={() => gameRef.current?.player.jump()}
           />
