@@ -225,13 +225,16 @@ export const useMatchStore = create<MatchState>()((set, get) => {
     const won = r.won;
     const coins = abandon && s.difficulty !== 'endless' ? 0 : r.coins;
     const gems = abandon && s.difficulty !== 'endless' ? 0 : r.gems;
-    const applied = useMetaStore.getState().applyMatchResult(s.mapId, s.difficulty, won, r.wave, coins, gems);
+    const applied = useMetaStore
+      .getState()
+      .applyMatchResult(s.mapId, s.difficulty, won, r.wave, coins, gems, { kills: r.kills, killedTypes: r.killedTypes });
     set({
       outcome: {
         won,
         abandoned: abandon,
         wave: r.wave,
-        coins,
+        // с учётом бустера 2x Coins
+        coins: applied.coins,
         gems,
         unlockedMap: applied.unlockedMap,
         newBestWave: applied.newBestWave,

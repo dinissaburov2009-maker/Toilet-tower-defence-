@@ -1,7 +1,9 @@
 import { create } from 'zustand';
 import { UNITS, UNIT_IDS, LOADOUT_SLOTS, PITY_GODLY, PITY_MYTHIC, RARITY_CHANCE, STARTER_UNITS, unitsByRarity } from '../core/data/units';
 import { MAP_IDS } from '../core/data/maps';
-import type { Difficulty, MapId, Rarity, UnitId } from '../core/types';
+import { ENEMY_IDS } from '../core/data/enemies';
+import { QUESTS, QUEST_IDS, isQuestDone, type BoosterKind, type QuestDef, type QuestInput } from '../core/data/quests';
+import type { Difficulty, EnemyId, MapId, Rarity, UnitId } from '../core/types';
 import { loadJSON, saveJSON } from './storage';
 
 /** Мета-профиль: валюта, коллекция, колода, прогресс, промокоды, настройки. */
@@ -11,7 +13,8 @@ export type GraphicsLevel = 'high' | 'medium' | 'low';
 export const SUMMON_COST = 100;
 export const SUMMON_COST_X10 = 900;
 
-export type CrateKind = 'basic' | 'mythic';
+export type CrateKind = 'basic' | 'mythic' | 'spider' | 'titan';
+export type { BoosterKind };
 
 export interface CrateDef {
   name: string;
@@ -22,7 +25,10 @@ export interface CrateDef {
   chance: Record<Rarity, number>;
 }
 
-/** Ящики Summon. Basic — монеты, обычные шансы; Mythic — гемы, повышенный шанс Epic+. */
+/**
+ * Ящики. Basic / Mythic — окно Summon; Spider / Titan — Exclusive Shop (только гемы).
+ * Basic — монеты, обычные шансы; Mythic — гемы, повышенный шанс Epic+.
+ */
 export const CRATES: Record<CrateKind, CrateDef> = {
   basic: { name: 'Basic Crate', currency: 'coins', cost: 100, cost10: 900, chance: RARITY_CHANCE },
   mythic: {
@@ -32,7 +38,46 @@ export const CRATES: Record<CrateKind, CrateDef> = {
     cost10: 900,
     chance: { basic: 10, rare: 25, epic: 38, mythic: 22, godly: 5 },
   },
+  spider: {
+    name: 'Spider Crate',
+    currency: 'gems',
+    cost: 150,
+    cost10: 1350,
+    chance: { basic: 0, rare: 25, epic: 65, mythic: 9, godly: 1 },
+  },
+  titan: {
+    name: 'Titan Crate',
+    currency: 'gems',
+    cost: 400,
+    cost10: 3600,
+    chance: { basic: 0, rare: 0, epic: 0, mythic: 85, godly: 15 },
+  },
 };
+
+export type CrateCount = 1 | 3 | 10;
+
+/** Цена пачки: x3 — скидка 5%, x10 — 10%. */
+export const crateCost = (def: CrateDef, count: CrateCount): number =>
+  count === 10 ? def.cost10 : count === 3 ? Math.round(def.cost * 3 * 0.95) : def.cost;
+
+/** Удача (2x Luck): вдвое больше шанс Epic+, остальное пересчитано до 100%. */
+export function luckChance(c: Record<Rarity, number>): Record<Rarity, number> {
+  const hiBase = c.epic + c.mythic + c.godly;
+  if (hiBase <= 0) return c;
+  const hi = Math.min(100, hiBase * 2);
+  const f = hi / hiBase;
+  const lo = c.basic + c.rare;
+  const k = lo > 0 ? (100 - hi) / lo : 0;
+  return { basic: c.basic * k, rare: c.rare * k, epic: c.epic * f, mythic: c.mythic * f, godly: c.godly * f };
+}
+
+/** Бустеры: покупаются в Shop, активируются во вкладке Items на 15 минут. */
+export const BOOSTER_MINUTES = 15;
+export const BOOSTERS: Record<BoosterKind, { name: string; desc: string; coinCost: number; gemCost: number }> = {
+  coins: { name: '2x Coins', desc: 'Удваивает монеты за матч и AFK', coinCost: 600, gemCost: 30 },
+  luck: { name: '2x Luck', desc: 'Вдвое выше шанс Epic+ в Summon', coinCost: 800, gemCost: 40 },
+};
+export const BOOSTER_KINDS: BoosterKind[] = ['coins', 'luck'];
 
 /** Цена продажи юнита (в монетах) — как за дубликат. Стартовые юниты не продаются. */
 export const sellPrice = (id: UnitId): number => DUPLICATE_COINS[UNITS[id].rarity];
@@ -75,6 +120,20 @@ export interface Pity {
   godly: number;
 }
 
+/** Накопительная статистика для квестов. */
+export interface Stats {
+  kills: number;
+  wavesCleared: number;
+  wins: number;
+  summons: number;
+}
+
+/** Данные боя, которые матч передаёт в профиль. */
+export interface MatchStats {
+  kills: number;
+  killedTypes: EnemyId[];
+}
+
 export interface MatchRewardInfo {
   coins: number;
   gems: number;
@@ -104,6 +163,17 @@ interface ProfileData {
   volume: number;
   muted: boolean;
   showFps: boolean;
+  stats: Stats;
+  /** Забранные квесты (id -> true). */
+  questsClaimed: Record<string, true>;
+  /** Очки ранга из квестов (временный ранг, см. ui/rank.ts). */
+  rankXp: number;
+  /** Враги, убитые хотя бы раз (открыты в Index). */
+  seenEnemies: EnemyId[];
+  /** Бустеры в запасе. */
+  boosters: Record<BoosterKind, number>;
+  /** Когда истекает активный бустер (мс, Date.now()); 0 / в прошлом — не активен. */
+  boostUntil: Record<BoosterKind, number>;
 }
 
 interface MetaActions {
@@ -115,14 +185,24 @@ interface MetaActions {
   setLoadoutSlot(slot: number, id: UnitId | null): void;
   /** Добавить в первый свободный слот или убрать, если уже в колоде. */
   toggleLoadout(id: UnitId): boolean;
-  summon(count: 1 | 10, rng?: () => number, crate?: CrateKind): SummonResult[] | null;
+  summon(count: CrateCount, rng?: () => number, crate?: CrateKind): SummonResult[] | null;
   /** Продать юнитов из коллекции (не стартовых и не в колоде). Возвращает полученные монеты. */
   sellUnits(ids: UnitId[]): number;
   /** Очистить колоду. */
   clearLoadout(): void;
+  /** Купить бустеры за монеты или гемы. */
+  buyBooster(kind: BoosterKind, currency: 'coins' | 'gems', count: number): boolean;
+  /** Активировать бустер из запаса (если уже активен — время добавляется). */
+  activateBooster(kind: BoosterKind): boolean;
+  isBoostActive(kind: BoosterKind): boolean;
+  /** Данные для расчёта прогресса квестов. */
+  questInput(): QuestInput;
+  isQuestClaimed(id: string): boolean;
+  /** Забрать награду квеста. */
+  claimQuest(id: string): QuestDef | null;
   redeemCode(raw: string): { ok: boolean; reason?: 'unknown' | 'used' | 'empty'; reward?: PromoReward };
   claimDaily(): DailyInfo;
-  applyMatchResult(map: MapId, diff: Difficulty, won: boolean, wave: number, coins: number, gems: number): MatchRewardInfo;
+  applyMatchResult(map: MapId, diff: Difficulty, won: boolean, wave: number, coins: number, gems: number, match?: MatchStats): MatchRewardInfo;
   setGraphics(g: GraphicsLevel): void;
   setVolume(v: number): void;
   setMuted(m: boolean): void;
@@ -156,10 +236,24 @@ function defaults(): ProfileData {
     volume: 0.7,
     muted: false,
     showFps: false,
+    stats: { kills: 0, wavesCleared: 0, wins: 0, summons: 0 },
+    questsClaimed: {},
+    rankXp: 0,
+    seenEnemies: [],
+    boosters: { coins: 0, luck: 0 },
+    boostUntil: { coins: 0, luck: 0 },
   };
 }
 
 const isUnitId = (x: unknown): x is UnitId => typeof x === 'string' && (UNIT_IDS as string[]).includes(x);
+const isEnemyId = (x: unknown): x is EnemyId => typeof x === 'string' && (ENEMY_IDS as string[]).includes(x);
+function sanitizeClaimed(raw: unknown): Record<string, true> {
+  const out: Record<string, true> = {};
+  if (raw && typeof raw === 'object') {
+    for (const k of Object.keys(raw)) if (QUEST_IDS.includes(k)) out[k] = true;
+  }
+  return out;
+}
 const num = (x: unknown, d: number, min = 0): number => (typeof x === 'number' && Number.isFinite(x) ? Math.max(min, x) : d);
 
 /** Проверяет и чинит данные из хранилища (старые версии, порча, ручные правки). */
@@ -206,6 +300,23 @@ function sanitize(raw: Partial<ProfileData> | undefined): ProfileData {
     volume: Math.min(1, num(raw.volume, d.volume)),
     muted: raw.muted === true,
     showFps: raw.showFps === true,
+    stats: {
+      kills: Math.floor(num(raw.stats?.kills, 0)),
+      wavesCleared: Math.floor(num(raw.stats?.wavesCleared, 0)),
+      wins: Math.floor(num(raw.stats?.wins, 0)),
+      summons: Math.floor(num(raw.stats?.summons, 0)),
+    },
+    questsClaimed: sanitizeClaimed(raw.questsClaimed),
+    rankXp: Math.floor(num(raw.rankXp, 0)),
+    seenEnemies: Array.isArray(raw.seenEnemies) ? Array.from(new Set(raw.seenEnemies.filter(isEnemyId))) : [],
+    boosters: {
+      coins: Math.floor(num(raw.boosters?.coins, 0)),
+      luck: Math.floor(num(raw.boosters?.luck, 0)),
+    },
+    boostUntil: {
+      coins: num(raw.boostUntil?.coins, 0),
+      luck: num(raw.boostUntil?.luck, 0),
+    },
   };
 }
 
@@ -301,14 +412,15 @@ export const useMetaStore = create<MetaState>()((set, get) => ({
   summon: (count, rng = Math.random, crate = 'basic') => {
     const s = get();
     const def = CRATES[crate];
-    const cost = count === 10 ? def.cost10 : def.cost;
+    const cost = crateCost(def, count);
     if ((def.currency === 'coins' ? s.coins : s.gems) < cost) return null;
+    const chance = s.boostUntil.luck > Date.now() ? luckChance(def.chance) : def.chance;
     const pity: Pity = { ...s.pity };
     const owned = [...s.owned];
     const out: SummonResult[] = [];
     let coins = s.coins - (def.currency === 'coins' ? cost : 0);
     for (let i = 0; i < count; i++) {
-      const rarity = rollRarity(pity, rng, def.chance);
+      const rarity = rollRarity(pity, rng, chance);
       const unitId = pickUnit(rarity, rng);
       pity.mythic = rarity === 'mythic' || rarity === 'godly' ? 0 : pity.mythic + 1;
       pity.godly = rarity === 'godly' ? 0 : pity.godly + 1;
@@ -321,7 +433,13 @@ export const useMetaStore = create<MetaState>()((set, get) => ({
       }
       out.push({ unitId, rarity, isNew, refund });
     }
-    set({ gems: s.gems - (def.currency === 'gems' ? cost : 0), coins, owned, pity });
+    set({
+      gems: s.gems - (def.currency === 'gems' ? cost : 0),
+      coins,
+      owned,
+      pity,
+      stats: { ...s.stats, summons: s.stats.summons + count },
+    });
     return out;
   },
 
@@ -338,6 +456,66 @@ export const useMetaStore = create<MetaState>()((set, get) => ({
   },
 
   clearLoadout: () => set({ loadout: [] }),
+
+  buyBooster: (kind, currency, count) => {
+    const s = get();
+    const n = Math.max(1, Math.floor(count));
+    const b = BOOSTERS[kind];
+    const cost = (currency === 'coins' ? b.coinCost : b.gemCost) * n;
+    if ((currency === 'coins' ? s.coins : s.gems) < cost) return false;
+    set({
+      coins: s.coins - (currency === 'coins' ? cost : 0),
+      gems: s.gems - (currency === 'gems' ? cost : 0),
+      boosters: { ...s.boosters, [kind]: s.boosters[kind] + n },
+    });
+    return true;
+  },
+
+  activateBooster: (kind) => {
+    const s = get();
+    if (s.boosters[kind] <= 0) return false;
+    const now = Date.now();
+    const base = Math.max(now, s.boostUntil[kind]);
+    set({
+      boosters: { ...s.boosters, [kind]: s.boosters[kind] - 1 },
+      boostUntil: { ...s.boostUntil, [kind]: base + BOOSTER_MINUTES * 60000 },
+    });
+    return true;
+  },
+
+  isBoostActive: (kind) => get().boostUntil[kind] > Date.now(),
+
+  questInput: () => {
+    const s = get();
+    let endless = 0;
+    for (const m of MAP_IDS) endless = Math.max(endless, s.bestEndless[m] ?? 0);
+    return {
+      kills: s.stats.kills,
+      waves: s.stats.wavesCleared,
+      wins: s.stats.wins,
+      summons: s.stats.summons,
+      endless,
+      units: s.owned.length,
+    };
+  },
+
+  isQuestClaimed: (id) => get().questsClaimed[id] === true,
+
+  claimQuest: (id) => {
+    const s = get();
+    const q = QUESTS.find((x) => x.id === id);
+    if (!q || s.questsClaimed[id] || !isQuestDone(q, s.questInput())) return null;
+    const r = q.reward;
+    const patch: Partial<ProfileData> = {
+      coins: s.coins + (r.coins ?? 0),
+      gems: s.gems + (r.gems ?? 0),
+      rankXp: s.rankXp + (r.xp ?? 0),
+      questsClaimed: { ...s.questsClaimed, [id]: true },
+    };
+    if (r.booster) patch.boosters = { ...s.boosters, [r.booster.kind]: s.boosters[r.booster.kind] + r.booster.count };
+    set(patch);
+    return q;
+  },
 
   redeemCode: (raw) => {
     const code = raw.trim().toUpperCase();
@@ -360,8 +538,9 @@ export const useMetaStore = create<MetaState>()((set, get) => ({
     return { ok: true, coins: r.coins, gems: r.gems, streak };
   },
 
-  applyMatchResult: (map, diff, won, wave, coins, gems) => {
+  applyMatchResult: (map, diff, won, wave, baseCoins, gems, match) => {
     const s = get();
+    const coins = s.boostUntil.coins > Date.now() ? baseCoins * 2 : baseCoins;
     const wasUnlocked = new Set(MAP_IDS.filter((m) => s.isMapUnlocked(m)));
     const cleared = { ...s.cleared };
     if (won && diff !== 'endless') cleared[`${map}:${diff}`] = true;
@@ -374,7 +553,20 @@ export const useMetaStore = create<MetaState>()((set, get) => ({
         newBestWave = true;
       }
     }
-    set({ coins: s.coins + coins, gems: s.gems + gems, cleared, bestEndless });
+    const seen = match ? Array.from(new Set([...s.seenEnemies, ...match.killedTypes])) : s.seenEnemies;
+    set({
+      coins: s.coins + coins,
+      gems: s.gems + gems,
+      cleared,
+      bestEndless,
+      seenEnemies: seen,
+      stats: {
+        ...s.stats,
+        kills: s.stats.kills + (match?.kills ?? 0),
+        wavesCleared: s.stats.wavesCleared + (won ? wave : Math.max(0, wave - 1)),
+        wins: s.stats.wins + (won ? 1 : 0),
+      },
+    });
     const unlockedMap = MAP_IDS.find((m) => !wasUnlocked.has(m) && get().isMapUnlocked(m)) ?? null;
     return { coins, gems, unlockedMap, newBestWave };
   },
@@ -403,6 +595,12 @@ function snapshot(s: MetaState): ProfileData {
     volume: s.volume,
     muted: s.muted,
     showFps: s.showFps,
+    stats: s.stats,
+    questsClaimed: s.questsClaimed,
+    rankXp: s.rankXp,
+    seenEnemies: s.seenEnemies,
+    boosters: s.boosters,
+    boostUntil: s.boostUntil,
   };
 }
 
