@@ -12,7 +12,7 @@ import { generatePortraits } from './render/PortraitRenderer';
 import { EV } from './core/entities';
 import type { MapId } from './core/types';
 import { sound } from './audio/SoundEngine';
-import { useMatchStore } from './store/matchStore';
+import { useMatchStore, type CamMode } from './store/matchStore';
 import { useMetaStore, type GraphicsLevel } from './store/metaStore';
 import { BattleHud } from './ui/BattleHud';
 import { LobbyHud } from './ui/LobbyHud';
@@ -56,6 +56,9 @@ export default function App() {
   const afkZoneRef = useRef<LobbyZone | null>(null);
 
   const sim = useMatchStore((s) => s.sim);
+  const camMode = useMatchStore((s) => s.camMode);
+  const matchPaused = useMatchStore((s) => s.paused);
+  const matchOver = useMatchStore((s) => s.outcome !== null);
   const showFps = useMetaStore((s) => s.showFps);
 
   // ───────── движок: один раз ─────────
@@ -197,42 +200,77 @@ export default function App() {
     };
   }, [ready, sim]);
 
-  // ───────── сцена матча: карта, башни, кадр ─────────
+  // ───────── сцена матча: карта, башни, персонаж/обзор, кадр ─────────
   useEffect(() => {
     const g = gameRef.current;
     if (!ready || !g || !sim) return;
-    const { eng, cam, enemies, vfx } = g;
+    const { eng, cam, enemies, vfx, player } = g;
     const store = useMatchStore;
     const def = sim.map;
     const map = buildMap(def.id);
     const towers = new TowerRenderer(eng.scene);
     towers.setShadows(PRESETS[presetRef.current].shadows);
     eng.rendering = true;
-    eng.applyLighting('neon');
-    eng.setSkyVisible(false);
-    eng.setShadowFocus(0, 0, 0);
+    eng.applyLighting(map.lighting);
+    eng.setSkyVisible(true);
+    eng.setShadowFocus(def.cameraTarget.x, 0, def.cameraTarget.z);
     eng.scene.add(map.root);
-    eng.scene.background = new THREE.Color(map.background);
     enemies.heightAt = map.heightAt;
     towersRef.current = towers;
     cam.setView(def.cameraTarget.x, def.cameraTarget.z, def.cameraDistance);
     cam.placementMode = false;
 
+    // персонаж: физика на карте боя (коллайдеры — стены, реакторы, ящики, платформы)
+    player.heightAt = map.heightAt;
+    player.colliders = map.colliders;
+    player.worldBound = map.bound;
+    player.placementMode = false;
+    player.teleport(map.spawn.x, map.heightAt(map.spawn.x, map.spawn.z), map.spawn.z, map.spawn.heading);
+
     const hit = new THREE.Vector3();
     let moves = 0;
-    const ground = (cx: number, cy: number, offset: boolean): boolean => cam.raycastGround(cx, cy - (offset ? 70 : 0), hit);
+    let mode: CamMode = store.getState().camMode;
+    const ground = (cx: number, cy: number, offset: boolean): boolean => {
+      const y = cy - (offset ? 70 : 0);
+      return mode === 'char' ? player.raycastGround(cx, y, hit) : cam.raycastGround(cx, y, hit);
+    };
 
-    // Состояние HUD -> 3D: режим установки, призрак, радиус выбранной башни.
+    /** Переключение «Персонаж» <-> «Обзор». Установка башен работает в обоих режимах одинаково. */
+    const applyMode = (m: CamMode): void => {
+      mode = m;
+      const placingNow = store.getState().placing !== null;
+      moves = 0;
+      if (m === 'char') {
+        cam.enabled = false;
+        cam.placementMode = false;
+        player.setActive(true);
+        player.placementMode = placingNow;
+      } else {
+        player.setActive(false);
+        // в обзоре аватар остаётся стоять на поле (в позе покоя)
+        player.rig.root.visible = true;
+        player.rig.update(1, 0, true, 0);
+        player.placementMode = false;
+        cam.enabled = true;
+        cam.placementMode = placingNow;
+        cam.setView(def.cameraTarget.x, def.cameraTarget.z, def.cameraDistance);
+      }
+    };
+
+    // Состояние HUD -> 3D: режим камеры, режим установки, призрак, радиус выбранной башни.
     const unsub = store.subscribe((s, prev) => {
+      if (s.camMode !== prev.camMode) applyMode(s.camMode);
       if (s.placing !== prev.placing) {
-        cam.placementMode = s.placing !== null;
+        const on = s.placing !== null;
+        if (mode === 'char') player.placementMode = on;
+        else cam.placementMode = on;
         moves = 0;
-        if (s.placing === null) towers.setGhost(null, 0, 0, false);
+        if (!on) towers.setGhost(null, 0, 0, false);
       }
       if (s.selectedUid !== prev.selectedUid) towers.setSelected(s.selectedUid ?? 0);
     });
 
-    cam.onMove = (cx, cy) => {
+    const onMove = (cx: number, cy: number): void => {
       const u = store.getState().placing;
       if (!u || !ground(cx, cy, moves > 0)) return;
       moves++;
@@ -248,22 +286,36 @@ export default function App() {
         sound.play('hit');
       }
     };
-    cam.onTap = (cx, cy) => {
+    const onTap = (cx: number, cy: number): void => {
       sound.unlock();
       if (store.getState().placing) {
         place(cx, cy, false);
         return;
       }
-      const h = cam.pick(cx, cy, towers.getPickables());
+      const objs = towers.getPickables();
+      const h = mode === 'char' ? player.pick(cx, cy, objs) : cam.pick(cx, cy, objs);
       const uid = h ? towers.uidFromObject(h.object) : 0;
       store.getState().selectTower(uid > 0 ? uid : null);
     };
-    cam.onDragEnd = (cx, cy) => place(cx, cy, true);
+    const onDragEnd = (cx: number, cy: number): void => place(cx, cy, true);
+    cam.onMove = onMove;
+    cam.onTap = onTap;
+    cam.onDragEnd = onDragEnd;
+    player.onMove = onMove;
+    player.onTap = onTap;
+    player.onDragEnd = onDragEnd;
+    applyMode(mode);
 
     let frames = 0;
     let fpsAcc = 0;
     const off = eng.onFrame((dt, t) => {
-      cam.update(dt);
+      if (mode === 'char') {
+        player.update(dt);
+        eng.setShadowFocus(player.position.x, player.position.y, player.position.z);
+      } else {
+        cam.update(dt);
+        eng.setShadowFocus(def.cameraTarget.x, 0, def.cameraTarget.z);
+      }
       sim.update(dt);
       enemies.sync(sim, t);
       towers.sync(sim, t, dt);
@@ -335,6 +387,14 @@ export default function App() {
       cam.onMove = null;
       cam.onDragEnd = null;
       cam.placementMode = false;
+      cam.enabled = true;
+      player.onTap = null;
+      player.onMove = null;
+      player.onDragEnd = null;
+      player.placementMode = false;
+      player.setActive(false);
+      player.colliders = [];
+      player.heightAt = () => 0;
       towers.dispose();
       map.dispose();
       enemies.heightAt = () => 0;
@@ -370,6 +430,11 @@ export default function App() {
       {sim ? (
         <>
           <BattleHud />
+          <TouchControls
+            hidden={camMode !== 'char' || matchPaused || matchOver}
+            onMove={(x, y) => gameRef.current?.player.setJoystick(x, y)}
+            onJump={() => gameRef.current?.player.jump()}
+          />
           {showFps && (
             <div className="chip fps" ref={statsRef}>
               …
