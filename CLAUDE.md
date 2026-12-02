@@ -45,6 +45,12 @@
   - [x] 4.3 ui/{common.tsx,Lobby.tsx,SummonModal.tsx,InventoryModal.tsx,SettingsModal.tsx} + стили .lb-/.sm-/.iv-/.st-/.rw- в index.css (в App пока НЕ подключены)
   - [x] 4.4 финальный App.tsx (роутер Lobby <-> Battle по matchStore.sim), ui/InstallCard.tsx (PWA), Engine.rendering, адаптив 375px, .dbg-меню удалено
   - [ ] ФИНАЛ: проверка eruda (?debug=1), чистая сборка на Actions, правки по итогам теста на телефоне
+- Апгрейд до уровня Roblox TTD (мастер-промпт `prompt_upgrade_master.txt`):
+  - [x] Этап 1 — SkyDome, PlayerRig, PlayerController, TouchControls, освещение/IBL/тени в Engine, базовая 3D-площадь лобби (`LobbyMapBuilder`) (код написан; `tsc`/`build` ещё НЕ прогонялись — нужен запуск в Actions/Codespaces)
+  - [ ] Этап 2 — полная 3D-площадь лобби (Summon-сцена, билборды карт, Matchmaking, порталы AFK/Trading)
+  - [ ] Этап 3 — PortraitRenderer + Roblox Comic UI (Units/Shop/Quests/Index/Summon)
+  - [ ] Этап 4 — персонаж в бою, переключатель камеры, графика карт/моделей
+  - [ ] Этап 5 — metaStore v2 (инстансы юнитов, XP/ранг, бустеры, квесты)
 
 ## API ядра (для render/ и store/)
 - `new Simulation(mapId, difficulty)`; каждый кадр `sim.update(realDt)`. Фикс. тик 20 Hz, `sim.alpha` — интерполяция.
@@ -94,7 +100,17 @@
 - Тексты ввода (`.rw-input`) требуют `user-select: text` — на body стоит `user-select: none`; прокручиваемым зонам нужен `touch-action: pan-y` (на body `touch-action: none`).
 
 ## Контракты App (Этап 4.4)
-- Один `Engine` на всё время жизни приложения. В лобби `engine.rendering = false` (кадр не рисуется, колбэки идут); в матче `true`.
+- Один `Engine` на всё время жизни приложения. `engine.rendering = true` ВСЕГДА (и в лобби, и в матче) — лобби теперь живая 3D-площадь (см. «Рендер-контракты (Этап 1 апгрейда)»).
 - `applyGraphics(g)` в App: `eng.setPreset` + `enemies/towers.setShadows` + `vfx.setParticleScale`; вызывается из Настроек через `Lobby.onGraphicsChange`. Пресет читается из `presetRef` при сборке сцены матча.
 - Счётчик FPS/Backend/DC показывается только в матче и только если `metaStore.showFps`.
 - `Lobby.canPlay = ready` (движок инициализирован); `Lobby.extra` = `<InstallCard/>` (beforeinstallprompt на Android, подсказка Safari на iOS; скрытие хранится в ключе `ttd_install_dismissed`).
+
+## Рендер-контракты (Этап 1 апгрейда)
+- `render/SkyDome.ts`: `new SkyDome(radius=300)`; `root` (купол `MeshBasicNodeMaterial` с TSL-градиентом + солнечный диск; облака — один `InstancedMesh`), `setPreset('day'|'dusk'|'neon')`, `setSunDirection(x,y,z)`, `follow(camera)` + `update(dt)` каждый кадр (делает Engine), `bakeEnvironment(renderer)` — PMREM IBL из купола ОДИН раз (через `fromSceneAsync`). Небо не пишет в emissive, блум его не засвечивает.
+- `Engine`: `applyLighting('day'|'neon'|'industrial')` (hemi/sun/экспозиция/небо/`environmentIntensity`), `setSkyVisible(bool)`, `bakeEnvironment()` (вызывается в `Engine.create`), `setShadowFocus(x,y,z)` — центр теневой камеры солнца со snap к текселю карты теней (вызывать каждый кадр с позицией игрока/цели камеры; в бою — `(0,0,0)`). `sun.target` добавлен в сцену. В бою пока `applyLighting('neon')` + `setSkyVisible(false)` (небо в бою включается в Этапе 4).
+- `render/PlayerRig.ts`: `new PlayerRig()`; `root` (лицо в +Z), `update(dt, speedRatio 0..1, grounded, vy)` — Idle/Walk/Run/Jump/Fall, `setShadows(on)`, `dispose()`. Рост ≈ 2.0 (`PLAYER_HEIGHT`, `PLAYER_RADIUS`). Части (торс/голова/руки/ноги) — по одному слитому мешу через `GeoBatch`.
+- `render/PlayerController.ts`: `new PlayerController(camera, canvas)`; `rig`, `position`, `velocity`, `grounded`, `heightAt`, `colliders: ColliderBox[]` (AABB `{minX,maxX,minY,maxY,minZ,maxZ}`), `worldBound`, `setJoystick(x,y)` (x вправо, y вперёд), `jump()`, `teleport(x,y,z,heading)`, `setActive(bool)`, `update(dt)` (физика + модель + камера 3-го лица), `dispose()`. Ступени ≤ 0.45 берутся шагом, на ящики/пьедесталы можно запрыгнуть. Камера: свайп 1 пальцем — поворот, щипок — зум, луч грудь→камера по коллайдерам (не уходит в стены/под пол). Публичные `onTap/onMove/onDragEnd/placementMode/raycastGround/pick` совместимы с `TouchCamera` (для установки башен в Этапе 4).
+- `TouchCamera` и `PlayerController` висят на одном canvas; активный выбирается флагами: лобби — `cam.enabled=false` + `player.setActive(true)`, бой (пока) — наоборот.
+- `ui/TouchControls.tsx`: `<TouchControls onMove(x,y) onJump hidden?/>` — джойстик слева снизу (свой `pointerId`, knob двигается через ref без перерисовок) и кнопка прыжка справа снизу (`onPointerDown`). Стили `.tc-*` в `src/index.css`.
+- `render/LobbyMapBuilder.ts`: `buildLobby()` -> `{ root, heightAt, colliders, spawn, bound, update, dispose }`. Сейчас базовая площадь (брусчатка, бордюр, ящики, ступенчатый пьедестал с кубком, деревья, фонари, скамейки) — основа для Этапа 2.
+- В лобби 2D-меню (`Lobby`) открывается кнопкой «☰ Меню» (`App.menuOpen`), «🏃 Площадь» возвращает на 3D-площадь; полный HUD лобби — Этап 3.
