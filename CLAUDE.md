@@ -33,11 +33,11 @@
 
 ## Статус этапов
 - [x] Этап 1 — каркас, деплой, Engine (RenderPipeline + Selective Bloom + 3 пресета), TouchCamera, SoundEngine, eruda
-- [ ] Этап 2 — core/ + EnemyRenderer + VfxPool
+- [x] Этап 2 — core/ + EnemyRenderer + VfxPool
   - [x] 2.1 types.ts + data/{units,enemies,maps}.ts
   - [x] 2.2 PathSystem + WaveSystem
   - [x] 2.3 Simulation + CombatSystem (+ core/entities.ts: Enemy/Tower/Projectile/EV)
-  - [ ] 2.4 EnemyRenderer + VfxPool
+  - [x] 2.4 EnemyRenderer + VfxPool (+ EnemyPlaceholders.ts — временные модели, заменит ModelFactory)
 - [ ] Этап 3 — ModelFactory + MapBuilder
 - [ ] Этап 4 — store/ + UI + App.tsx
 
@@ -48,3 +48,9 @@
 - Состояние: `sim.enemies` (Enemy[], у каждого x,z,px,pz,heading,hp,maxHp,typeId), `sim.towers`, `sim.projectiles`, `sim.boss`, `cash/baseHp/wave/totalWaves/status`.
 - События VFX/звука: читать `sim.events[0..eventCount)` (коды в `EV`), затем `sim.clearEvents()`.
 - Beam-луч рисовать по `tower.beamEnemy` (не null = луч активен). Итог матча: `sim.result()`.
+
+## Рендер-контракты (Этап 2.4)
+- Порядок кадра: `sim.update(dt)` -> `enemyRenderer.sync(sim, elapsed)` -> `vfx.handleEvents(sim)` -> `vfx.update(dt, sim)` -> звук читает те же события -> `sim.clearEvents()`.
+- `EnemyRenderer.registerModel(id, { parts: [{geometry, material, tint}] })` — подмена модели врага (ModelFactory / .glb). 1 InstancedMesh на часть. `heightAt(x,z)` — высота земли для мостов.
+- `VfxPool`: снаряды читаются из `sim.projectiles`, лучи из `tower.beamEnemy`; кольца/конус/луч — TSL; цифры урона — Sprite-пул; частицы — 5 палитр InstancedMesh.
+- `setParticleScale(Engine.particleScale)` при смене пресета графики.
