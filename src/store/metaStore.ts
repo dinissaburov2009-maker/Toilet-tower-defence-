@@ -10,6 +10,32 @@ export type GraphicsLevel = 'high' | 'medium' | 'low';
 
 export const SUMMON_COST = 100;
 export const SUMMON_COST_X10 = 900;
+
+export type CrateKind = 'basic' | 'mythic';
+
+export interface CrateDef {
+  name: string;
+  currency: 'coins' | 'gems';
+  cost: number;
+  /** Цена за 10 штук (скидка 10%). */
+  cost10: number;
+  chance: Record<Rarity, number>;
+}
+
+/** Ящики Summon. Basic — монеты, обычные шансы; Mythic — гемы, повышенный шанс Epic+. */
+export const CRATES: Record<CrateKind, CrateDef> = {
+  basic: { name: 'Basic Crate', currency: 'coins', cost: 100, cost10: 900, chance: RARITY_CHANCE },
+  mythic: {
+    name: 'Mythic Crate',
+    currency: 'gems',
+    cost: 100,
+    cost10: 900,
+    chance: { basic: 10, rare: 25, epic: 38, mythic: 22, godly: 5 },
+  },
+};
+
+/** Цена продажи юнита (в монетах) — как за дубликат. Стартовые юниты не продаются. */
+export const sellPrice = (id: UnitId): number => DUPLICATE_COINS[UNITS[id].rarity];
 export const START_COINS = 500;
 export const START_GEMS = 300;
 
@@ -89,7 +115,11 @@ interface MetaActions {
   setLoadoutSlot(slot: number, id: UnitId | null): void;
   /** Добавить в первый свободный слот или убрать, если уже в колоде. */
   toggleLoadout(id: UnitId): boolean;
-  summon(count: 1 | 10, rng?: () => number): SummonResult[] | null;
+  summon(count: 1 | 10, rng?: () => number, crate?: CrateKind): SummonResult[] | null;
+  /** Продать юнитов из коллекции (не стартовых и не в колоде). Возвращает полученные монеты. */
+  sellUnits(ids: UnitId[]): number;
+  /** Очистить колоду. */
+  clearLoadout(): void;
   redeemCode(raw: string): { ok: boolean; reason?: 'unknown' | 'used' | 'empty'; reward?: PromoReward };
   claimDaily(): DailyInfo;
   applyMatchResult(map: MapId, diff: Difficulty, won: boolean, wave: number, coins: number, gems: number): MatchRewardInfo;
@@ -207,12 +237,12 @@ export function dailyReward(streak: number): PromoReward {
 
 const RARITY_ORDER: Rarity[] = ['basic', 'rare', 'epic', 'mythic', 'godly'];
 
-function rollRarity(pity: Pity, rng: () => number): Rarity {
+function rollRarity(pity: Pity, rng: () => number, chance: Record<Rarity, number>): Rarity {
   if (pity.godly + 1 >= PITY_GODLY) return 'godly';
   if (pity.mythic + 1 >= PITY_MYTHIC) return rng() < 0.2 ? 'godly' : 'mythic';
   let r = rng() * 100;
   for (const rar of RARITY_ORDER) {
-    r -= RARITY_CHANCE[rar];
+    r -= chance[rar];
     if (r < 0) return rar;
   }
   return 'basic';
@@ -268,16 +298,17 @@ export const useMetaStore = create<MetaState>()((set, get) => ({
     return true;
   },
 
-  summon: (count, rng = Math.random) => {
+  summon: (count, rng = Math.random, crate = 'basic') => {
     const s = get();
-    const cost = count === 10 ? SUMMON_COST_X10 : SUMMON_COST;
-    if (s.gems < cost) return null;
+    const def = CRATES[crate];
+    const cost = count === 10 ? def.cost10 : def.cost;
+    if ((def.currency === 'coins' ? s.coins : s.gems) < cost) return null;
     const pity: Pity = { ...s.pity };
     const owned = [...s.owned];
     const out: SummonResult[] = [];
-    let coins = s.coins;
+    let coins = s.coins - (def.currency === 'coins' ? cost : 0);
     for (let i = 0; i < count; i++) {
-      const rarity = rollRarity(pity, rng);
+      const rarity = rollRarity(pity, rng, def.chance);
       const unitId = pickUnit(rarity, rng);
       pity.mythic = rarity === 'mythic' || rarity === 'godly' ? 0 : pity.mythic + 1;
       pity.godly = rarity === 'godly' ? 0 : pity.godly + 1;
@@ -290,9 +321,23 @@ export const useMetaStore = create<MetaState>()((set, get) => ({
       }
       out.push({ unitId, rarity, isNew, refund });
     }
-    set({ gems: s.gems - cost, coins, owned, pity });
+    set({ gems: s.gems - (def.currency === 'gems' ? cost : 0), coins, owned, pity });
     return out;
   },
+
+  sellUnits: (ids) => {
+    const s = get();
+    const sell = Array.from(new Set(ids)).filter(
+      (id) => s.owned.includes(id) && !s.loadout.includes(id) && !STARTER_UNITS.includes(id),
+    );
+    if (sell.length === 0) return 0;
+    let gain = 0;
+    for (const id of sell) gain += sellPrice(id);
+    set({ coins: s.coins + gain, owned: s.owned.filter((u) => !sell.includes(u)) });
+    return gain;
+  },
+
+  clearLoadout: () => set({ loadout: [] }),
 
   redeemCode: (raw) => {
     const code = raw.trim().toUpperCase();
