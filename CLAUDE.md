@@ -42,7 +42,7 @@
 - [ ] Этап 4 — store/ + UI + App.tsx
   - [x] 4.1 store/{storage,metaStore,matchStore}.ts (+ debug.ts читает флаг eruda через StorageAdapter)
   - [x] 4.2 ui/BattleHud.tsx + ui/TowerInspector.tsx; App.tsx теперь читает матч из matchStore (отладочное меню слева — временное)
-  - [ ] 4.3 Lobby + SummonModal + InventoryModal + SettingsModal
+  - [x] 4.3 ui/{common.tsx,Lobby.tsx,SummonModal.tsx,InventoryModal.tsx,SettingsModal.tsx} + стили .lb-/.sm-/.iv-/.st-/.rw- в index.css (в App пока НЕ подключены)
   - [ ] 4.4 финальный App.tsx (роутер Lobby <-> Battle, PWA), адаптив 375px
 
 ## API ядра (для render/ и store/)
@@ -84,3 +84,10 @@
 - `App.tsx` (рендер-сторона): сцена пересобирается при смене `matchStore.sim`; `matchStore.subscribe` переносит `placing`/`selectedUid` в 3D (режим установки камеры, призрак, радиус); кадр заканчивается `matchStore.sync(sim)`; тап по карте -> `placeAt`, тап по башне -> `selectTower`.
 - Пока нет матча (старт, «Выйти») App сам запускает выбранные карту/сложность. Лобби появится в 4.3–4.4.
 - Колода матча берётся из метапрофиля: сейчас только Cameraman + Speakerman, остальные юниты откроет Summon (4.3).
+
+## Контракты ui/ лобби (Этап 4.3)
+- `ui/common.tsx`: `Modal` (title/onClose/wide/lockBackdrop), `RARITIES`, `RARITY_NAMES`, `UNIT_ICON` (эмодзи), `ATTACK_NAMES`, `unitStatLines(id, level)`, `fmtNum`, `uiClick`.
+- `<Lobby onGraphicsChange?(g)/>` — полноэкранный оверлей (z-index 20). «ИГРАТЬ» вызывает `matchStore.startMatch(map, diff)`; роутер в App (4.4) переключает экран по `matchStore.sim !== null`.
+- `RewardsModal` (ежедневная награда + промокоды) живёт внутри Lobby.tsx.
+- `SettingsModal` пишет в metaStore (graphics/volume/muted/showFps), звук применяет сам (`sound.setVolume/setMuted`); пресет графики на живой движок применяет App через `onGraphicsChange`. `showFps` читает App (4.4).
+- Тексты ввода (`.rw-input`) требуют `user-select: text` — на body стоит `user-select: none`; прокручиваемым зонам нужен `touch-action: pan-y` (на body `touch-action: none`).
