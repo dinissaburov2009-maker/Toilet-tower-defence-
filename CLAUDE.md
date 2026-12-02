@@ -40,6 +40,10 @@
   - [x] 2.4 EnemyRenderer + VfxPool
 - [x] Этап 3 — GeoBatch + ModelFactory + MapBuilder + TowerRenderer (+ превью-App.tsx; EnemyPlaceholders.ts удалён)
 - [ ] Этап 4 — store/ + UI + App.tsx
+  - [x] 4.1 store/{storage,metaStore,matchStore}.ts (+ debug.ts читает флаг eruda через StorageAdapter)
+  - [x] 4.2 ui/BattleHud.tsx + ui/TowerInspector.tsx; App.tsx теперь читает матч из matchStore (отладочное меню слева — временное)
+  - [ ] 4.3 Lobby + SummonModal + InventoryModal + SettingsModal
+  - [ ] 4.4 финальный App.tsx (роутер Lobby <-> Battle, PWA), адаптив 375px
 
 ## API ядра (для render/ и store/)
 - `new Simulation(mapId, difficulty)`; каждый кадр `sim.update(realDt)`. Фикс. тик 20 Hz, `sim.alpha` — интерполяция.
@@ -67,3 +71,16 @@
 - `MapBuilder.buildMap(mapId)` -> `{ root, background, heightAt, update(dt, elapsed), dispose }`. `heightAt` передавать в `EnemyRenderer.heightAt` (мост на reactor_hq). Объекты зон `blocked` привязаны к их индексам в `maps.ts` (neon_city: [0] ворота, [1] плаза, [2] киоск; reactor_hq: [0] портал, [1] база, [2] реактор A, [3] реактор B, [4] охлаждающий канал). При смене порядка `blocked` обновить MapBuilder.
 - `TowerRenderer(scene)`: `sync(sim, elapsed, dt)` каждый кадр после `sim.update`; `setGhost(unitId|null, x, z, valid)` — призрак + радиус; `setSelected(uid)` — радиус выбранной башни; `getPickables()` + `uidFromObject(obj)` — тап по башне через `TouchCamera.pick()`.
 - Порядок кадра: `cam.update` -> `sim.update` -> `enemyRenderer.sync` -> `towers.sync` -> `vfx.handleEvents` -> `vfx.update` -> звук по событиям -> `sim.clearEvents` -> `map.update`.
+
+## Контракты store/ (Этап 4.1)
+- `storage.ts`: `StorageAdapter {getItem,setItem,removeItem}` (синхронный), `getStorageAdapter()/setStorageAdapter()`, `loadJSON/saveJSON`. Прямой `localStorage` вне этого файла запрещён.
+- `metaStore.ts` (`useMetaStore`, ключ `ttd_profile_v1`, автосохранение, `sanitize` при загрузке): coins, gems, owned, loadout (до 5, без дыр), cleared (`map:diff`), bestEndless, pity, redeemed, daily, настройки (graphics/volume/muted/showFps).
+  Действия: `summon(1|10, rng?)` -> `SummonResult[] | null` (100 / 900 Gems; дубликат = монеты; pity 50 Mythic / 150 Godly), `redeemCode`, `claimDaily/canClaimDaily`, `toggleLoadout/setLoadoutSlot`, `isMapUnlocked` (reactor_hq открывается победой на neon_city), `applyMatchResult`, `resetProfile`.
+  Промокоды: PEAK2026, TITAN, SKIBIDI. Старт: 500 Coins, 300 Gems, Cameraman + Speakerman.
+- `matchStore.ts` (`useMatchStore`): `startMatch(map, diff)` создаёт Simulation и кладёт в `sim` (рендер читает `sim`, UI — нет), `matchId` растёт на каждый матч. Рендер-цикл каждый кадр вызывает `sync(sim)` (снимок обновляется ~10 раз/с). Команды для UI: startPlacing/cancelPlacing/placeAt/placeCheck, selectTower/upgradeSelected/sellSelected/setTargetMode, startWave/setSpeed/togglePause/toggleAutoSkip, quit/leave. Итог матча применяется к метапрофилю ровно один раз и лежит в `outcome`.
+
+## Контракты ui/ и App (Этап 4.2)
+- `BattleHud` (весь боевой интерфейс) и `TowerInspector` (вложен в BattleHud) читают ТОЛЬКО `useMatchStore`. Статические данные (`UNITS`, `MAPS`) читать можно.
+- `App.tsx` (рендер-сторона): сцена пересобирается при смене `matchStore.sim`; `matchStore.subscribe` переносит `placing`/`selectedUid` в 3D (режим установки камеры, призрак, радиус); кадр заканчивается `matchStore.sync(sim)`; тап по карте -> `placeAt`, тап по башне -> `selectTower`.
+- Пока нет матча (старт, «Выйти») App сам запускает выбранные карту/сложность. Лобби появится в 4.3–4.4.
+- Колода матча берётся из метапрофиля: сейчас только Cameraman + Speakerman, остальные юниты откроет Summon (4.3).
