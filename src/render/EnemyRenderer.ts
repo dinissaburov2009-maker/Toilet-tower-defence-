@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { ENEMIES, ENEMY_IDS } from '../core/data/enemies';
 import type { Simulation } from '../core/Simulation';
 import type { EnemyId } from '../core/types';
-import { buildPlaceholderModel } from './EnemyPlaceholders';
+import { buildEnemyModel } from './ModelFactory';
 
 /** Одна часть модели врага = один InstancedMesh (1 draw call на часть). */
 export interface EnemyModelPart {
@@ -33,7 +33,7 @@ const _col = new THREE.Color();
 /**
  * Толпы врагов через InstancedMesh: N врагов одного типа = 1 draw call на часть модели.
  * Читает состояние Simulation, ничего в нём не меняет.
- * Модели можно подменить через registerModel() (ModelFactory на Этапе 3 / .glb позже).
+ * Модели можно подменить через registerModel() (.glb через AssetLoader).
  */
 export class EnemyRenderer {
   /** Высота земли в точке (для мостов/платформ карты). По умолчанию 0. */
@@ -48,7 +48,7 @@ export class EnemyRenderer {
   ) {
     for (const id of ENEMY_IDS) {
       this.slots[id] = { meshes: [], tinted: [], count: 0 };
-      this.registerModel(id, buildPlaceholderModel(id));
+      this.registerModel(id, buildEnemyModel(id));
     }
   }
 
