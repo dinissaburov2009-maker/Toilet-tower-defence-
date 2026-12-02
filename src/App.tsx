@@ -15,21 +15,20 @@ import { sound } from './audio/SoundEngine';
 import { useMatchStore } from './store/matchStore';
 import { useMetaStore, type GraphicsLevel } from './store/metaStore';
 import { BattleHud } from './ui/BattleHud';
-import { InstallCard } from './ui/InstallCard';
 import { LobbyHud } from './ui/LobbyHud';
-import { Lobby } from './ui/Lobby';
+import { IndexModal } from './ui/IndexModal';
 import { SummonModal } from './ui/SummonModal';
 import { AfkHud, MatchModal, TradingModal } from './ui/ZoneModals';
 import { TouchControls } from './ui/TouchControls';
 
 /**
  * Корень: один движок на всё время жизни приложения.
- * Экран выбирается по matchStore.sim: нет матча — 3D-лобби (игрок бегает по площади) + меню,
+ * Экран выбирается по matchStore.sim: нет матча — 3D-лобби (игрок бегает по площади) + LobbyHud,
  * есть — сцена боя + BattleHud. Кадр рисуется всегда (engine.rendering = true).
  */
 
 /** Окно, открытое входом в зону 3D-лобби. */
-type ZoneModal = { kind: 'summon' } | { kind: 'match'; mapId?: MapId; endless: boolean } | { kind: 'trading' };
+type ZoneModal = { kind: 'summon' } | { kind: 'index' } | { kind: 'match'; mapId?: MapId; endless: boolean } | { kind: 'trading' };
 
 interface Game {
   eng: Engine;
@@ -49,8 +48,6 @@ export default function App() {
 
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** Открыто ли 2D-меню лобби поверх 3D-площади. */
-  const [menuOpen, setMenuOpen] = useState(false);
   /** Окно зоны (Summon / Matchmaking / Trading) и режим AFK World. */
   const [zoneModal, setZoneModal] = useState<ZoneModal | null>(null);
   const [afk, setAfk] = useState(false);
@@ -379,12 +376,10 @@ export default function App() {
             </div>
           )}
         </>
-      ) : menuOpen ? (
-        <Lobby onGraphicsChange={applyGraphics} canPlay={ready} extra={<InstallCard />} onClose={() => setMenuOpen(false)} />
       ) : (
         <>
           {zoneModal === null && (
-            <LobbyHud canPlay={ready} onGraphicsChange={applyGraphics} onOpenMenu={() => setMenuOpen(true)} onBusy={setHudBusy} />
+            <LobbyHud canPlay={ready} onGraphicsChange={applyGraphics} onBusy={setHudBusy} />
           )}
           <TouchControls
             hidden={zoneModal !== null || hudBusy}
@@ -392,7 +387,8 @@ export default function App() {
             onJump={() => gameRef.current?.player.jump()}
           />
           {afk && zoneModal === null && <AfkHud onExit={exitAfk} />}
-          {zoneModal?.kind === 'summon' && <SummonModal onClose={() => setZoneModal(null)} />}
+          {zoneModal?.kind === 'summon' && <SummonModal onClose={() => setZoneModal(null)} onOpenIndex={() => setZoneModal({ kind: 'index' })} />}
+          {zoneModal?.kind === 'index' && <IndexModal onClose={() => setZoneModal({ kind: 'summon' })} />}
           {zoneModal?.kind === 'match' && (
             <MatchModal
               mapId={zoneModal.mapId}
