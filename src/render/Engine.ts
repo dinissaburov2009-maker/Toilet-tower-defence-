@@ -1,9 +1,71 @@
 import * as THREE from 'three/webgpu';
 import { pass, mrt, output, emissive } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { SkyDome, type SkyPreset } from './SkyDome';
 
 export type GraphicsPreset = 'high' | 'medium' | 'low';
 export type FrameCallback = (dt: number, elapsed: number) => void;
+/** Пресеты освещения сцены: дневной (лобби), неоновый (Neon City), индустриальный (Reactor HQ). */
+export type LightingPreset = 'day' | 'neon' | 'industrial';
+
+interface LightingConfig {
+  background: number;
+  hemiSky: number;
+  hemiGround: number;
+  hemiIntensity: number;
+  sunColor: number;
+  sunIntensity: number;
+  /** Смещение солнца относительно цели теней. */
+  sunOffset: [number, number, number];
+  exposure: number;
+  envIntensity: number;
+  sky: SkyPreset;
+}
+
+const LIGHTING: Record<LightingPreset, LightingConfig> = {
+  day: {
+    background: 0xbfe6ff,
+    hemiSky: 0xbfe0ff,
+    hemiGround: 0x6a8a4a,
+    hemiIntensity: 1.25,
+    sunColor: 0xfff1d6,
+    sunIntensity: 3.0,
+    sunOffset: [22, 34, 14],
+    exposure: 1.0,
+    envIntensity: 0.75,
+    sky: 'day',
+  },
+  neon: {
+    background: 0x0b0620,
+    hemiSky: 0x9bb8ff,
+    hemiGround: 0x1a1030,
+    hemiIntensity: 1.1,
+    sunColor: 0xffffff,
+    sunIntensity: 2.2,
+    sunOffset: [18, 30, 12],
+    exposure: 1.0,
+    envIntensity: 0.3,
+    sky: 'neon',
+  },
+  industrial: {
+    background: 0x2a1a24,
+    hemiSky: 0xffc89a,
+    hemiGround: 0x2a1a10,
+    hemiIntensity: 1.0,
+    sunColor: 0xffd0a0,
+    sunIntensity: 2.4,
+    sunOffset: [-20, 26, 16],
+    exposure: 1.0,
+    envIntensity: 0.4,
+    sky: 'dusk',
+  },
+};
+
+// Временные векторы для привязки теней к текселю (Zero-GC).
+const _ld = new THREE.Vector3();
+const _lr = new THREE.Vector3();
+const _lu = new THREE.Vector3();
+const _up = new THREE.Vector3(0, 1, 0);
 
 interface PresetConfig {
   dprCap: number;
@@ -32,18 +94,22 @@ export class Engine {
   readonly hemi = new THREE.HemisphereLight(0x9bb8ff, 0x1a1030, 1.1);
   readonly sun = new THREE.DirectionalLight(0xffffff, 2.2);
   readonly timer = new THREE.Timer();
+  /** Процедурное небо (купол + облака). Следует за камерой. */
+  readonly sky = new SkyDome();
 
   backend: 'WebGPU' | 'WebGL2' = 'WebGL2';
   preset: GraphicsPreset = 'high';
   particleScale = 1;
-  /** false — кадр не рисуется (лобби без сцены): экономит батарею. Колбэки кадра продолжают работать. */
+  /** false — кадр не рисуется (например, вкладка скрыта). В лобби и в бою всегда true. */
   rendering = true;
+  lighting: LightingPreset = 'neon';
 
   private pipeline: THREE.RenderPipeline | null = null;
   private callbacks: FrameCallback[] = [];
   private resizeObserver: ResizeObserver;
   private elapsed = 0;
   private disposed = false;
+  private readonly sunOffset = new THREE.Vector3(18, 30, 12);
 
   private constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -60,7 +126,9 @@ export class Engine {
     this.scene.background = new THREE.Color(0x0b0620);
     this.scene.add(this.hemi);
 
-    this.sun.position.set(18, 30, 12);
+    this.sun.position.copy(this.sunOffset);
+    this.scene.add(this.sun.target);
+    this.scene.add(this.sky.root);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(1024, 1024);
     const sc = this.sun.shadow.camera;
@@ -93,9 +161,73 @@ export class Engine {
     const backendInfo = engine.renderer.backend as unknown as { isWebGPUBackend?: boolean };
     engine.backend = backendInfo.isWebGPUBackend ? 'WebGPU' : 'WebGL2';
     engine.setPreset(preset);
+    engine.applyLighting('day');
+    await engine.bakeEnvironment();
     engine.resize();
     engine.start();
     return engine;
+  }
+
+  /**
+   * Применяет пресет освещения: цвета и силу света, смещение солнца, экспозицию,
+   * палитру неба и силу IBL. Вызывать при смене экрана (лобби — 'day', матч — по карте).
+   */
+  applyLighting(preset: LightingPreset): void {
+    const c = LIGHTING[preset];
+    this.lighting = preset;
+    this.hemi.color.set(c.hemiSky);
+    this.hemi.groundColor.set(c.hemiGround);
+    this.hemi.intensity = c.hemiIntensity;
+    this.sun.color.set(c.sunColor);
+    this.sun.intensity = c.sunIntensity;
+    this.sunOffset.set(c.sunOffset[0], c.sunOffset[1], c.sunOffset[2]);
+    this.renderer.toneMappingExposure = c.exposure;
+    this.scene.environmentIntensity = c.envIntensity;
+    this.sky.setPreset(c.sky);
+    this.sky.setSunDirection(c.sunOffset[0], c.sunOffset[1], c.sunOffset[2]);
+    if (!(this.scene.background instanceof THREE.Color)) this.scene.background = new THREE.Color(c.background);
+    else this.scene.background.set(c.background);
+    this.setShadowFocus(this.sun.target.position.x, this.sun.target.position.y, this.sun.target.position.z);
+  }
+
+  /** Показать/скрыть небо (в бою до Этапа 4 небо не нужно — фон задаёт карта). */
+  setSkyVisible(on: boolean): void {
+    this.sky.root.visible = on;
+  }
+
+  /**
+   * Запекает лёгкую IBL-карту (PMREM) из процедурного неба ОДИН раз при старте —
+   * металл, стекло и реакторы получают сочные отражения.
+   */
+  async bakeEnvironment(): Promise<void> {
+    try {
+      this.scene.environment = await this.sky.bakeEnvironment(this.renderer);
+    } catch (e) {
+      // IBL — улучшение, а не необходимость: без него сцена остаётся рабочей.
+      console.warn('IBL bake failed', e);
+    }
+  }
+
+  /**
+   * Центрирует теневую камеру солнца на (x, y, z) с привязкой к текселю карты теней —
+   * тени чёткие по всей площади и не мерцают при ходьбе. Zero-GC.
+   */
+  setShadowFocus(x: number, y: number, z: number): void {
+    const sc = this.sun.shadow.camera;
+    const texel = (sc.right - sc.left) / this.sun.shadow.mapSize.x;
+    _ld.copy(this.sunOffset).normalize();
+    _lr.crossVectors(_up, _ld).normalize();
+    _lu.crossVectors(_ld, _lr);
+    const a = x * _lr.x + y * _lr.y + z * _lr.z;
+    const b = x * _lu.x + y * _lu.y + z * _lu.z;
+    const da = Math.round(a / texel) * texel - a;
+    const db = Math.round(b / texel) * texel - b;
+    const tx = x + _lr.x * da + _lu.x * db;
+    const ty = y + _lr.y * da + _lu.y * db;
+    const tz = z + _lr.z * da + _lu.z * db;
+    this.sun.target.position.set(tx, ty, tz);
+    this.sun.target.updateMatrixWorld();
+    this.sun.position.set(tx + this.sunOffset.x, ty + this.sunOffset.y, tz + this.sunOffset.z);
   }
 
   onFrame(cb: FrameCallback): () => void {
@@ -166,6 +298,8 @@ export class Engine {
       const cbs = this.callbacks;
       for (let i = 0; i < cbs.length; i++) cbs[i](dt, this.elapsed);
       if (!this.rendering) return;
+      this.sky.update(dt);
+      this.sky.follow(this.camera);
       if (this.pipeline) this.pipeline.render();
       else this.renderer.render(this.scene, this.camera);
     });
@@ -187,6 +321,8 @@ export class Engine {
     this.resizeObserver.disconnect();
     this.destroyPipeline();
     this.callbacks.length = 0;
+    this.scene.environment = null;
+    this.sky.dispose();
     this.renderer.dispose();
   }
 
