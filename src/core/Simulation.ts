@@ -197,6 +197,7 @@ export class Simulation implements CombatHost {
     e.clock = (e.uid % 5) * 0.3;
     e.healClock = e.stunClock = 0;
     e.dashing = false;
+    e.hitFlash = 0;
     this.path.positionAt(0, e);
     e.px = e.x;
     e.pz = e.z;
