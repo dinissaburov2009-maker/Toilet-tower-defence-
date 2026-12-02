@@ -20,12 +20,89 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; outline:
 .btn.on { background: var(--accent); color: #001018; }
 .btn:active { transform: scale(0.96); }
 
-/* ── Этап 3: превью-интерфейс ── */
-.dock { position: fixed; left: calc(var(--sal) + 8px); right: calc(var(--sar) + 8px); bottom: calc(var(--sab) + 8px); display: flex; flex-direction: column; gap: 6px; }
-.dock .bar { position: static; left: auto; right: auto; bottom: auto; }
-.units { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; touch-action: pan-x; }
-.units::-webkit-scrollbar { display: none; }
-.btn.unit { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 92px; padding: 0 10px; font-size: 12px; line-height: 1.15; }
-.btn.unit small { font: 600 11px ui-monospace, monospace; opacity: 0.85; }
+/* ── Отладочное меню превью (заменится Лобби/Настройками в 4.3–4.4) ── */
+.dbg { position: fixed; left: calc(var(--sal) + 8px); top: 34%; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.dbg .btn { min-height: 38px; min-width: 0; padding: 0 10px; font-size: 12px; opacity: 0.85; }
 .btn:disabled { opacity: 0.45; }
-.panel { position: fixed; left: calc(var(--sal) + 8px); right: calc(var(--sar) + 8px); bottom: calc(var(--sab) + 150px); display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; background: var(--panel); border: 1px solid rgba(0, 240, 255, 0.35); border-radius: 14px; padding: 8px 10px; font: 700 14px system-ui; }
+
+/* ── Редкости ── */
+.r-basic { --rc: #9aa7b8; }
+.r-rare { --rc: #3fa2ff; }
+.r-epic { --rc: #b45cff; }
+.r-mythic { --rc: #ff4d5e; }
+.r-godly { --rc: #ffc83d; }
+
+/* ── Боевой HUD ── */
+.bh { position: fixed; inset: 0; pointer-events: none; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+.bh button { pointer-events: auto; touch-action: manipulation; font-family: inherit; color: var(--text); }
+.bh-top { position: absolute; top: calc(var(--sat) + 8px); left: calc(var(--sal) + 8px); right: calc(var(--sar) + 8px); display: flex; flex-direction: column; gap: 6px; }
+.bh-row { display: flex; gap: 6px; align-items: stretch; }
+.bh-tools { justify-content: flex-end; }
+.bh-chip { background: var(--panel); border: 1px solid rgba(0, 240, 255, 0.35); border-radius: 12px; padding: 4px 10px; display: flex; flex-direction: column; justify-content: center; min-height: 40px; }
+.bh-wave small { font: 600 10px/1.1 system-ui; opacity: 0.7; white-space: nowrap; max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+.bh-wave b { font: 800 14px/1.2 system-ui; white-space: nowrap; }
+.bh-cash { font: 800 15px/1 system-ui; align-items: center; flex-direction: row; white-space: nowrap; color: #ffe27a; }
+.bh-hp { position: relative; flex: 1; min-width: 70px; border-radius: 12px; overflow: hidden; background: var(--panel); border: 1px solid rgba(255, 90, 110, 0.5); display: flex; align-items: center; justify-content: center; }
+.bh-hp-fill { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #ff3b5c, #ff8a5c); transition: width 0.25s; }
+.bh-hp.low .bh-hp-fill { background: #ff1f3d; animation: bhpulse 0.8s infinite alternate; }
+.bh-hp span { position: relative; font: 800 13px/1 system-ui; text-shadow: 0 1px 3px #000; }
+@keyframes bhpulse { from { opacity: 0.6; } to { opacity: 1; } }
+.bh-btn { min-height: 44px; min-width: 52px; padding: 0 12px; border-radius: 12px; border: 1px solid rgba(0, 240, 255, 0.5); background: var(--panel); font-weight: 800; font-size: 14px; }
+.bh-btn.on { background: var(--accent); color: #001018; }
+.bh-btn:active { transform: scale(0.96); }
+.bh-boss { align-self: center; width: min(420px, 100%); background: var(--panel); border: 1px solid rgba(255, 200, 61, 0.6); border-radius: 12px; padding: 4px 10px 6px; text-align: center; font: 800 12px/1.3 system-ui; }
+.bh-boss-bar { height: 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.12); overflow: hidden; margin-top: 3px; }
+.bh-boss-bar div { height: 100%; background: linear-gradient(90deg, #ff2a2a, #ffc83d); transition: width 0.2s; }
+
+.bh-bottom { position: absolute; left: calc(var(--sal) + 8px); right: calc(var(--sar) + 8px); bottom: calc(var(--sab) + 8px); display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.bh-slots { display: flex; gap: 6px; }
+.bh-slot { flex: 1 1 0; min-width: 0; min-height: 58px; border-radius: 12px; border: 2px solid var(--rc, #888); background: var(--panel); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px 2px; }
+.bh-slot-name { font: 700 11px/1.1 system-ui; text-align: center; overflow-wrap: anywhere; }
+.bh-slot-cost { font: 700 11px/1 ui-monospace, monospace; color: #ffe27a; }
+.bh-slot-cost i { font-style: normal; color: var(--text); opacity: 0.8; }
+.bh-slot.poor .bh-slot-cost { color: #ff7b7b; }
+.bh-slot.poor { opacity: 0.7; }
+.bh-slot.on { background: var(--rc, var(--accent)); color: #001018; }
+.bh-slot.on .bh-slot-cost { color: #001018; }
+.bh-slot:disabled { opacity: 0.35; }
+.bh-wavebtn { align-self: flex-end; min-height: 48px; padding: 0 20px; border-radius: 14px; border: 0; background: var(--accent); color: #001018 !important; font-weight: 900; font-size: 15px; }
+.bh-place { display: flex; gap: 8px; align-items: center; justify-content: space-between; background: var(--panel); border: 1px solid var(--accent); border-radius: 12px; padding: 6px 10px; font: 700 12px/1.2 system-ui; }
+
+.ti { background: var(--panel); border: 2px solid var(--rc, rgba(0, 240, 255, 0.4)); border-radius: 14px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; pointer-events: auto; }
+.ti-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ti-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.ti-title b { font: 800 15px/1.2 system-ui; }
+.ti-lvl { font: 700 12px/1 ui-monospace, monospace; color: var(--rc, var(--accent)); }
+.ti-stun { font: 700 11px/1 system-ui; color: #ffe27a; }
+.ti-x { min-width: 40px; min-height: 40px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.25); background: transparent; font-size: 16px; }
+.ti-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
+.ti-row { display: flex; justify-content: space-between; gap: 6px; font: 600 12px/1.4 system-ui; }
+.ti-k { opacity: 0.7; }
+.ti-v { font-family: ui-monospace, monospace; font-weight: 700; text-align: right; }
+.ti-v em { font-style: normal; color: #6dff9a; }
+.ti-modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.ti-mode { min-height: 40px; border-radius: 10px; border: 1px solid rgba(0, 240, 255, 0.4); background: transparent; font: 700 11px/1.1 system-ui; padding: 0 2px; }
+.ti-mode.on { background: var(--accent); color: #001018; }
+.ti-actions { display: flex; gap: 8px; }
+.ti-btn { flex: 1; min-height: 48px; border-radius: 12px; border: 0; font: 800 14px system-ui; }
+.ti-btn.up { background: #2fd46b; color: #02130a; }
+.ti-btn.sell { background: #ff5a5a; color: #1a0303; }
+.ti-btn:disabled { opacity: 0.4; }
+
+.bh-modal { position: absolute; inset: 0; background: rgba(5, 2, 20, 0.72); display: flex; align-items: center; justify-content: center; padding: 16px; pointer-events: auto; }
+.bh-card { width: min(360px, 100%); background: #150d38; border: 2px solid rgba(0, 240, 255, 0.5); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 10px; text-align: center; }
+.bh-card.win { border-color: #ffc83d; }
+.bh-card.lose { border-color: #ff4d5e; }
+.bh-card h2 { margin: 0; font-size: 24px; }
+.bh-sub { margin: 0; opacity: 0.75; font-weight: 700; }
+.bh-rewards { display: flex; justify-content: center; gap: 18px; font: 800 18px system-ui; }
+.bh-note { margin: 0; color: #6dff9a; font-weight: 700; font-size: 13px; }
+.bh-big { min-height: 52px; border-radius: 14px; border: 0; background: var(--accent); color: #001018 !important; font: 800 16px system-ui; }
+.bh-big.danger { background: #ff5a5a; color: #1a0303 !important; }
+.bh-big.ghost { background: transparent; border: 1px solid rgba(255, 255, 255, 0.35); color: var(--text) !important; }
+
+@media (max-height: 460px) and (orientation: landscape) {
+  .bh-slot { min-height: 46px; }
+  .ti-rows { grid-template-columns: 1fr 1fr 1fr 1fr; }
+  .ti { max-width: 70%; }
+}
