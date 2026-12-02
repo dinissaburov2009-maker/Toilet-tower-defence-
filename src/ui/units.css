@@ -114,3 +114,51 @@
   .sh-item-buy { flex-direction: row; }
   .sh-item-buy .cx-btn { flex: 1; }
 }
+
+/* ══════════ БЛОК 4B: Your Units / Summon / Shop в стиле TTD + адаптив ══════════ */
+.yu-grid { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; padding: 6px; background: rgba(10, 40, 110, 0.35); border-color: var(--ink); max-height: min(260px, 46dvh); }
+.yu-cell { border-width: 0; background: transparent; padding: 3px 0 2px; gap: 1px; }
+.yu-cell.sel { background: rgba(255, 255, 255, 0.22); box-shadow: 0 0 0 3px #fff; border-radius: 16px; }
+.yu-cell .pt-plate { width: 58px !important; height: 58px !important; border: 3px solid #fff; box-shadow: 0 0 0 2px var(--ink), 0 3px 0 rgba(0, 0, 0, 0.4); }
+.yu-cell .pt-check, .yu-card .pt-check { width: 26px; height: 26px; right: -6px; bottom: -6px; border: 3px solid var(--ink); background: radial-gradient(circle at 50% 30%, #8dff8d, #1fae3a 75%); font: 900 15px/20px var(--ui-font); -webkit-text-stroke: 0; }
+.yu-nm { -webkit-text-stroke: 0; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6); }
+.yu-bar { flex-wrap: wrap; gap: 6px; }
+.yu-bar .cx-btn.orange { --c1: #ffe45c; --c2: #f0a416; }
+.yu-search { box-shadow: inset 0 0 0 3px #4aa3ff; border-color: var(--ink); min-width: 120px; }
+
+@media (max-height: 460px) and (orientation: landscape) {
+  .yu { gap: 6px; }
+  .yu-tabs { gap: 6px; }
+  .yu-tabs .cx-btn { min-width: 64px; min-height: 44px; font-size: 13px; }
+  .yu-main { gap: 6px; }
+  .yu-main:has(.yu-card) { display: grid; grid-template-columns: minmax(0, 1fr) 210px; align-items: start; column-gap: 8px; }
+  .yu-main:has(.yu-card) > * { grid-column: 1; }
+  .yu-main:has(.yu-card) > .yu-card { grid-column: 2; grid-row: 1 / span 3; }
+  .yu-main:has(.yu-card) > .yu-bar, .yu-main:has(.yu-card) > .yu-msg, .yu-main:has(.yu-card) > .yu-hint { grid-column: 1 / -1; }
+  .yu-grid { max-height: calc(100dvh - 150px); }
+  .yu-cell .pt-plate { width: 50px !important; height: 50px !important; }
+  .yu-nm { display: none; }
+  .yu-card { padding: 6px; gap: 5px; }
+  .yu-row { padding: 3px 6px; font-size: 12px; }
+  .yu-bar .cx-btn { min-height: 38px; min-width: 96px; font-size: 13px; }
+  .yu-search { height: 38px; }
+  .yu-deck-row .pt-plate { width: 34px !important; height: 34px !important; }
+  .yu-empty { width: 34px; height: 34px; line-height: 28px; }
+}
+
+/* Summon / Shop на низких экранах: всё читается и нажимается с одного скролла */
+@media (max-height: 500px) {
+  .sc { gap: 6px; }
+  .sc-zone { padding: 6px; gap: 4px; }
+  .sc-rate { padding: 3px 6px; font-size: 12px; }
+  .sc-pity, .sc-note { font-size: 10px; }
+  .sc-crate { padding: 4px 2px; gap: 2px; font-size: 12px; }
+  .sc-crate .box { width: 34px; height: 28px; }
+  .sc-buy { gap: 4px; }
+  .sc-buy .cx-btn { min-height: 44px; }
+  .sc-auto-row { padding: 3px 6px; }
+  .sh-buy .cx-btn { min-height: 46px; }
+  .sh-item { padding: 6px; }
+  .sh-list, .qs-list { gap: 5px; }
+  .qs-row { padding: 5px 8px; }
+}

@@ -189,3 +189,28 @@
 
 /* БЛОК 4: мелкий текст внутри HUD без тяжёлой обводки */
 .bh small, .bh .ti-lvl, .bh .ti-mode, .bh .bh-sub, .bh .bh-note { paint-order: stroke fill; -webkit-text-stroke: 1.4px var(--ink); }
+
+/* ══════════ БЛОК 4B: боевой HUD в стиле лобби (тёмные плашки, лёгкие слоты) ══════════ */
+.bh .bh-chip, .bh .bh-place, .bh .bh-hp {
+  background: rgba(15, 18, 30, 0.85);
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+}
+.bh .bh-boss { border: 2px solid rgba(255, 255, 255, 0.2); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45); }
+.bh .bh-hp-fill { background: linear-gradient(180deg, #8dff7a, #1fae3a); }
+.bh .bh-slot {
+  border: 2px solid var(--rc, #7a86a8);
+  background: rgba(14, 18, 32, 0.72);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5), inset 0 0 12px color-mix(in srgb, var(--rc, #7a86a8) 40%, transparent);
+}
+.bh .bh-slot .pt-plate { background: transparent; border: 0; }
+.bh .bh-slot.on {
+  background: rgba(14, 18, 32, 0.85);
+  box-shadow: 0 0 0 3px #fff, 0 2px 0 rgba(0, 0, 0, 0.5), inset 0 0 14px color-mix(in srgb, var(--rc, #7a86a8) 55%, transparent);
+}
+.bh .ti {
+  background: rgba(15, 18, 30, 0.92);
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
+}
+.bh .ti small, .bh .ti span { -webkit-text-stroke: 0; }
