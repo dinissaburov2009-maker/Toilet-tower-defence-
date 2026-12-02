@@ -74,11 +74,12 @@ export class Simulation implements CombatHost {
   private autoTimer = 0;
   private readonly spawnCb: (id: EnemyId, hpMul: number, speedMul: number) => void;
 
-  constructor(mapId: MapId, difficulty: Difficulty) {
+  /** cashMul — множитель стартового Cash (бонус ранга). */
+  constructor(mapId: MapId, difficulty: Difficulty, cashMul = 1) {
     this.map = MAPS[mapId];
     this.diff = DIFFICULTIES[difficulty];
     this.path = new PathSystem(this.map);
-    this.cash = this.diff.startCash;
+    this.cash = Math.round(this.diff.startCash * cashMul);
     this.baseHp = this.baseMaxHp = this.diff.baseHp;
     this.totalWaves = this.diff.waves;
     this.combat = new CombatSystem(this);
