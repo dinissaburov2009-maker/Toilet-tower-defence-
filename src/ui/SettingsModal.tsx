@@ -9,7 +9,7 @@ import { Modal, uiClick } from './common';
 
 const GRAPHICS: { id: GraphicsLevel; label: string; hint: string }[] = [
   { id: 'low', label: 'Low', hint: 'Potato: без bloom и теней' },
-  { id: 'medium', label: 'Medium', hint: 'Bloom без теней' },
+  { id: 'medium', label: 'Medium', hint: 'Чистый рендер без bloom, 60 FPS' },
   { id: 'high', label: 'High', hint: 'Bloom + тени' },
 ];
 
