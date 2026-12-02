@@ -71,19 +71,19 @@ const cyl = (rt: number, rb: number, h: number, seg = 16) => new THREE.CylinderG
 
 // ───────────────────────── текстуры ─────────────────────────
 
-function pavingTexture(): THREE.CanvasTexture {
+function pavingTexture(hue = 212, sat = 14, light = 60, rep = SIZE / 8): THREE.CanvasTexture {
   const cv = document.createElement('canvas');
   cv.width = 256;
   cv.height = 256;
   const g = cv.getContext('2d');
   if (g) {
-    g.fillStyle = '#8f89a8';
+    g.fillStyle = `hsl(${hue}, ${sat}%, ${light - 10}%)`;
     g.fillRect(0, 0, 256, 256);
     for (let y = 0; y < 4; y++) {
       for (let x = 0; x < 4; x++) {
         const t = hash(x * 7 + y * 13 + 1);
-        const l = 58 + t * 8;
-        g.fillStyle = `hsl(262, 14%, ${l}%)`;
+        const l = light - 2 + t * 8;
+        g.fillStyle = `hsl(${hue}, ${sat}%, ${l}%)`;
         g.fillRect(x * 64 + 2, y * 64 + 2, 60, 60);
         for (let i = 0; i < 18; i++) {
           g.fillStyle = `rgba(255,255,255,${0.03 + hash(i + x * 31 + y * 17) * 0.04})`;
@@ -91,7 +91,7 @@ function pavingTexture(): THREE.CanvasTexture {
         }
       }
     }
-    g.strokeStyle = 'rgba(40, 30, 70, 0.55)';
+    g.strokeStyle = 'rgba(25, 30, 55, 0.5)';
     g.lineWidth = 3;
     for (let i = 0; i <= 4; i++) {
       g.beginPath();
@@ -106,7 +106,7 @@ function pavingTexture(): THREE.CanvasTexture {
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.repeat.set(SIZE / 8, SIZE / 8);
+  tex.repeat.set(rep, rep);
   tex.anisotropy = 4;
   return tex;
 }
@@ -132,12 +132,20 @@ function grassTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void): THREE.CanvasTexture {
+function canvasTex(
+  w: number,
+  h: number,
+  draw: (g: CanvasRenderingContext2D, w: number, h: number) => void,
+  scale = 1,
+): THREE.CanvasTexture {
   const cv = document.createElement('canvas');
-  cv.width = w;
-  cv.height = h;
+  cv.width = Math.round(w * scale);
+  cv.height = Math.round(h * scale);
   const g = cv.getContext('2d');
-  if (g) draw(g, w, h);
+  if (g) {
+    g.scale(scale, scale);
+    draw(g, w, h);
+  }
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
@@ -155,6 +163,44 @@ function outlined(g: CanvasRenderingContext2D, text: string, x: number, y: numbe
   g.strokeText(text, x, y);
   g.fillStyle = fill;
   g.fillText(text, x, y);
+}
+
+const BOARD_FONT = (size: number): string => `900 ${size}px system-ui, "Arial Black", Arial, sans-serif`;
+
+/** Подбирает кегль так, чтобы текст (с обводкой) влез в maxW. */
+function fitSize(g: CanvasRenderingContext2D, text: string, size: number, maxW: number, minSize: number): number {
+  let sz = size;
+  for (;;) {
+    g.font = BOARD_FONT(sz);
+    if (g.measureText(text).width + Math.max(4, sz * 0.2) <= maxW || sz <= minSize) return sz;
+    sz -= 2;
+  }
+}
+
+/** Текст по центру, гарантированно в границах maxW: ужимается, а длинный — переносится на 2 строки. */
+function fitOutlined(g: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number, size: number, fill: string, minSize = 32): void {
+  const one = fitSize(g, text, size, maxW, minSize);
+  g.font = BOARD_FONT(one);
+  if (!text.includes(' ') || g.measureText(text).width + Math.max(4, one * 0.2) <= maxW) {
+    outlined(g, text, x, y, one, fill);
+    return;
+  }
+  const words = text.split(' ');
+  let best = 1;
+  let diff = Infinity;
+  for (let i = 1; i < words.length; i++) {
+    const a = words.slice(0, i).join(' ').length;
+    const d = Math.abs(a - (text.length - a - 1));
+    if (d < diff) {
+      diff = d;
+      best = i;
+    }
+  }
+  const l1 = words.slice(0, best).join(' ');
+  const l2 = words.slice(best).join(' ');
+  const s2 = Math.min(fitSize(g, l1, size, maxW, 18), fitSize(g, l2, size, maxW, 18));
+  outlined(g, l1, x, y - s2 * 0.52, s2, fill);
+  outlined(g, l2, x, y + s2 * 0.52, s2, fill);
 }
 
 function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
@@ -215,7 +261,7 @@ function summonBoardTexture(): THREE.CanvasTexture {
       outlined(g, r.name, 128, y + rowH / 2 + 2, 40, r.color, 'left');
       outlined(g, `${RARITY_CHANCE[r.id]}%`, w - 80, y + rowH / 2 + 2, 44, '#ffffff', 'right');
     }
-  });
+  }, 1.5);
 }
 
 /** Превью карты: настоящая трасса и запретные зоны из данных карты. */
@@ -292,15 +338,16 @@ function mapBoardTexture(id: MapId, accent: string, tagline: string): THREE.Canv
 
     // правая колонка
     const cx = px + pw + (w - px - pw) / 2;
-    outlined(g, def.name.toUpperCase(), cx, 150, def.name.length > 18 ? 46 : 54, '#ffffff');
-    outlined(g, tagline, cx, 232, 34, accent);
-    outlined(g, 'EASY · NORMAL', cx, 330, 34, '#ffe35a');
-    outlined(g, 'NIGHTMARE · ENDLESS', cx, 380, 34, '#ffe35a');
+    const colW = w - px - pw - 56; // ширина правой колонки с запасом от краёв
+    fitOutlined(g, def.name.toUpperCase(), cx, 150, colW, 54, '#ffffff');
+    fitOutlined(g, tagline, cx, 240, colW, 34, accent, 24);
+    fitOutlined(g, 'EASY · NORMAL', cx, 330, colW, 34, '#ffe35a', 24);
+    fitOutlined(g, 'NIGHTMARE · ENDLESS', cx, 380, colW, 34, '#ffe35a', 24);
     roundRect(g, cx - 130, 420, 260, 60, 30);
     g.fillStyle = accent;
     g.fill();
     outlined(g, 'STEP IN!', cx, 452, 38, '#0b0620');
-  });
+  }, 1.5);
 }
 
 function endlessBoardTexture(): THREE.CanvasTexture {
@@ -322,7 +369,7 @@ function endlessBoardTexture(): THREE.CanvasTexture {
     outlined(g, 'ENDLESS', w / 2, 315, 112, '#ff2f4d');
     outlined(g, 'HOW FAR CAN YOU GO?', w / 2, 400, 40, '#ffd0d6');
     outlined(g, 'WAVES NEVER END', w / 2, 448, 32, '#ff9aa8');
-  });
+  }, 1.5);
 }
 
 function signTexture(label: string, color: string): THREE.CanvasTexture {
@@ -333,8 +380,106 @@ function signTexture(label: string, color: string): THREE.CanvasTexture {
     g.lineWidth = 8;
     g.strokeStyle = color;
     g.stroke();
-    outlined(g, label, w / 2, h / 2 + 4, 58, color);
+    fitOutlined(g, label, w / 2, h / 2 + 4, w - 56, 58, color, 30);
+  }, 2);
+}
+
+/** Кирпичная кладка со швами (hsl задаёт цвет кирпича). */
+function brickTexture(hue: number, sat: number, light: number): THREE.CanvasTexture {
+  const tex = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = `hsl(${hue}, ${Math.max(6, sat - 28)}%, ${light + 22}%)`; // шов — светлый раствор
+    g.fillRect(0, 0, w, h);
+    const rows = 8;
+    const bh = h / rows;
+    const bw = 64;
+    for (let r = 0; r < rows; r++) {
+      const off = r % 2 === 0 ? 0 : bw / 2;
+      for (let c = -1; c <= w / bw; c++) {
+        const t = hash(r * 17 + c * 5 + hue);
+        g.fillStyle = `hsl(${hue + (t - 0.5) * 8}, ${sat}%, ${light + (t - 0.5) * 12}%)`;
+        g.fillRect(c * bw + off + 2, r * bh + 2, bw - 4, bh - 4);
+      }
+    }
   });
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+/** Черепица: ряды скруглённых плиток. */
+function roofTexture(hue: number, sat: number, light: number): THREE.CanvasTexture {
+  const tex = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = `hsl(${hue}, ${sat}%, ${light - 18}%)`;
+    g.fillRect(0, 0, w, h);
+    const rows = 8;
+    const th = h / rows;
+    const tw = 64;
+    for (let r = 0; r < rows; r++) {
+      const off = r % 2 === 0 ? 0 : tw / 2;
+      for (let c = -1; c <= w / tw; c++) {
+        const t = hash(r * 13 + c * 7 + hue);
+        g.fillStyle = `hsl(${hue + (t - 0.5) * 6}, ${sat}%, ${light + (t - 0.5) * 10}%)`;
+        roundRect(g, c * tw + off + 2, r * th, tw - 4, th - 1, 9);
+        g.fill();
+      }
+    }
+  });
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+/** Деревянный ящик: доски, рама и диагональная рейка. */
+function crateTexture(): THREE.CanvasTexture {
+  return canvasTex(256, 256, (g, w, h) => {
+    const planks = 6;
+    for (let i = 0; i < planks; i++) {
+      g.fillStyle = `hsl(30, 52%, ${42 + hash(i + 40) * 9}%)`;
+      g.fillRect(0, (i * h) / planks + 1, w, h / planks - 2);
+      g.strokeStyle = 'rgba(70,35,10,0.28)';
+      g.lineWidth = 2;
+      for (let k = 0; k < 2; k++) {
+        const gy = (i * h) / planks + 10 + hash(i * 3 + k) * (h / planks - 20);
+        g.beginPath();
+        g.moveTo(0, gy);
+        g.lineTo(w, gy + (hash(i + k * 9) - 0.5) * 4);
+        g.stroke();
+      }
+    }
+    const fr = 24;
+    g.fillStyle = '#6b3f1c';
+    g.fillRect(0, 0, w, fr);
+    g.fillRect(0, h - fr, w, fr);
+    g.fillRect(0, 0, fr, h);
+    g.fillRect(w - fr, 0, fr, h);
+    g.save();
+    g.translate(w / 2, h / 2);
+    g.rotate(Math.atan2(h - fr * 2, w - fr * 2));
+    g.fillStyle = '#7d4a22';
+    const len = Math.hypot(w - fr * 2, h - fr * 2);
+    g.fillRect(-len / 2, -12, len, 24);
+    g.restore();
+    g.fillStyle = '#2b190b';
+    for (const [nx, ny] of [[12, 12], [w - 12, 12], [12, h - 12], [w - 12, h - 12]] as Array<[number, number]>) {
+      g.beginPath();
+      g.arc(nx, ny, 4, 0, Math.PI * 2);
+      g.fill();
+    }
+  });
+}
+
+/** Бокс с UV в «k плиток на единицу длины» — кирпич не растягивается по стенам. */
+function texBox(w: number, h: number, d: number, k: number): THREE.BoxGeometry {
+  const g = new THREE.BoxGeometry(w, h, d);
+  const uv = g.attributes.uv as THREE.BufferAttribute;
+  const dims: Array<[number, number]> = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]]; // +x −x +y −y +z −z
+  for (let f = 0; f < 6; f++) {
+    for (let v = 0; v < 4; v++) {
+      const i = f * 4 + v;
+      uv.setXY(i, uv.getX(i) * dims[f][0] * k, uv.getY(i) * dims[f][1] * k);
+    }
+  }
+  return g;
 }
 
 // ───────────────────────── сборка ─────────────────────────
@@ -372,6 +517,17 @@ export function buildLobby(): BuiltLobby {
   floor.receiveShadow = true;
   root.add(floor);
 
+  // центральная «утопленная» зона у монумента: фиолетово-серая плитка (визуально, без перепада высот)
+  const plazaTex = pavingTexture(268, 12, 52, 3.5);
+  textures.push(plazaTex);
+  const plazaMat = new THREE.MeshStandardNodeMaterial({ map: plazaTex, roughness: 0.8, metalness: 0 });
+  ownMats.push(plazaMat);
+  const plaza = new THREE.Mesh(new THREE.CircleGeometry(14, 64), plazaMat);
+  plaza.rotation.x = -Math.PI / 2;
+  plaza.position.y = 0.03;
+  plaza.receiveShadow = true;
+  root.add(plaza);
+
   const grass = grassTexture();
   textures.push(grass);
   const grassMat = new THREE.MeshStandardNodeMaterial({ map: grass, roughness: 1, metalness: 0 });
@@ -386,17 +542,16 @@ export function buildLobby(): BuiltLobby {
   const stat = new GeoBatch();
   const curb = stdMat(0xd9d4e6, 0.05, 0.8);
   const wood = stdMat(0xb7793a, 0, 0.8);
-  const woodDark = stdMat(0x7a4d22, 0, 0.85);
   const stone = stdMat(0xbdb6d4, 0.05, 0.75);
   const gold = stdMat(0xffc933, 0.9, 0.25);
   const pole = stdMat(0x2b2b3a, 0.5, 0.5);
   const sidewalk = stdMat(0xc9c2dc, 0.05, 0.85);
   const lawnTop = stdMat(0x57b84a, 0, 1);
-  const stageMat = stdMat(0x2d2350, 0.2, 0.55);
-  const speakerMat = stdMat(0x17172a, 0.4, 0.6);
+  const stageMat = stdMat(0x1b2030, 0.65, 0.4); // тёмный металл
+  const speakerMat = stdMat(0x101420, 0.6, 0.4);
   const boneMat = stdMat(0xf2efe6, 0, 0.6);
   const darkMat = stdMat(0x0d0d14, 0, 0.9);
-  const windowGlow = glowMat(0x3df2e0, 1.7);
+  const glass = stdMat(0x7ad9e8, 0.2, 0.15); // дневное бирюзовое стекло
 
   /** Блок с коллайдером: центр (x, z), размеры w×d, от y0 до y1. */
   const solid = (x: number, z: number, w: number, d: number, y0: number, y1: number, mat: THREE.Material, collide = true): void => {
@@ -407,7 +562,7 @@ export function buildLobby(): BuiltLobby {
   /** Плоское светящееся кольцо-триггер на полу; регистрирует зону. */
   const addZone = (zone: LobbyZone, color: number, ringR: number): void => {
     zones.push(zone);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(ringR, 0.13, 8, 48), glowMat(color, 2.8));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(ringR, 0.09, 8, 64), glowMat(color, 1.5));
     ring.rotation.x = Math.PI / 2;
     ring.position.set(zone.x, zone.y + 0.05, zone.z);
     root.add(ring);
@@ -437,6 +592,39 @@ export function buildLobby(): BuiltLobby {
   ];
   for (const [lx, lz] of lawnSpots) solid(lx, lz, 9, 9, 0, 0.12, lawnTop);
 
+  // бордюр вокруг центральной зоны
+  stat.add(new THREE.TorusGeometry(14.1, 0.16, 6, 72), curb, 0, 0.05, 0, Math.PI / 2);
+
+  // жёлтые столбики по внутреннему краю тротуара (пропускаем места деревьев и сцены Summon)
+  const edgeTrees: Array<[number, number]> = [
+    [-41, -20],
+    [-41, 22],
+    [41, -28],
+    [41, 26],
+    [41, 0],
+    [-24, -41],
+    [-8, -41],
+    [8, -41],
+    [24, -41],
+    [-41, -30],
+  ];
+  const bollardMat = stdMat(0xffc81e, 0.1, 0.5);
+  const bollardBand = stdMat(0x1a1a24, 0.1, 0.7);
+  const bLine = HALF - sw - 0.35;
+  const bollardAt = (bx: number, bz: number): void => {
+    if (edgeTrees.some(([tx, tz]) => Math.hypot(tx - bx, tz - bz) < 2.2)) return;
+    stat.add(cyl(0.15, 0.17, 0.9, 10), bollardMat, bx, 0.18 + 0.45, bz);
+    stat.add(cyl(0.175, 0.175, 0.12, 10), bollardBand, bx, 0.18 + 0.5, bz);
+    stat.add(new THREE.SphereGeometry(0.15, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), bollardMat, bx, 0.18 + 0.9, bz);
+    addCollider(bx, bz, 0.34, 0.34, 0, 1.1);
+  };
+  for (let v = -38; v <= 38; v += 6) {
+    bollardAt(v, -bLine);
+    bollardAt(v, bLine);
+    bollardAt(bLine, v);
+    if (Math.abs(v) > 8) bollardAt(-bLine, v);
+  }
+
   // ───── ящики (запрыгиваем!) ─────
   // [x, z, верх]: верх 2.4 — ящик ставится сверху на нижний
   const crates: Array<[number, number, number]> = [
@@ -457,14 +645,14 @@ export function buildLobby(): BuiltLobby {
     [-18.6, -26.4, 1.2],
     [-22, 14, 1.2],
   ];
+  const crateTex = crateTexture();
+  textures.push(crateTex);
+  const crateMat = new THREE.MeshStandardNodeMaterial({ map: crateTex, roughness: 0.85, metalness: 0 });
+  ownMats.push(crateMat);
   for (const [x, z, top] of crates) {
     const size = 1.2;
     const y0 = top - size;
-    stat.add(box(size, size, size), wood, x, y0 + size / 2, z);
-    stat.add(box(size + 0.06, 0.12, size + 0.06), woodDark, x, y0 + 0.06, z);
-    stat.add(box(size + 0.06, 0.12, size + 0.06), woodDark, x, top - 0.06, z);
-    stat.add(box(0.12, size, size + 0.06), woodDark, x - size / 2, y0 + size / 2, z);
-    stat.add(box(0.12, size, size + 0.06), woodDark, x + size / 2, y0 + size / 2, z);
+    stat.add(box(size, size, size), crateMat, x, y0 + size / 2, z);
     addCollider(x, z, size, size, y0, top);
   }
 
@@ -480,7 +668,7 @@ export function buildLobby(): BuiltLobby {
     addCollider(0, 0, w, w, 0, top);
   }
   stat.add(cyl(0.7, 0.9, 0.6, 20), gold, 0, 1.5, 0);
-  const monRing = new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.12, 8, 48), glowMat(0xffd24a, 2.4));
+  const monRing = new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.09, 8, 64), glowMat(0xffd24a, 1.5));
   monRing.rotation.x = Math.PI / 2;
   monRing.position.y = 0.46;
   root.add(monRing);
@@ -497,26 +685,38 @@ export function buildLobby(): BuiltLobby {
   root.add(cup);
 
   // ───── сцена Summon (запад) ─────
-  const stageColor = 0xff3df0;
+  const stageColor = 0x19e6d8;
   // тело сцены x∈[-39,-30], z∈[-6,6], верх 1.2
   solid(-34.5, 0, 9, 12, 0, 1.2, stageMat);
   // неоновые кромки сцены и ступеней
-  const stageGlow = glowMat(stageColor, 2.4);
-  stat.add(box(0.14, 0.1, 12), stageGlow, -30, 1.22, 0);
-  stat.add(box(9, 0.1, 0.14), stageGlow, -34.5, 1.22, -6);
-  stat.add(box(9, 0.1, 0.14), stageGlow, -34.5, 1.22, 6);
+  const stageGlow = glowMat(stageColor, 1.5);
+  stat.add(box(0.08, 0.06, 12), stageGlow, -30, 1.22, 0);
+  stat.add(box(9, 0.06, 0.08), stageGlow, -34.5, 1.22, -6);
+  stat.add(box(9, 0.06, 0.08), stageGlow, -34.5, 1.22, 6);
+  // тонкие неоновые полосы по бокам и спереди корпуса сцены
+  for (const ny of [0.35, 0.8]) {
+    stat.add(box(9.02, 0.04, 0.04), stageGlow, -34.5, ny, -6.01);
+    stat.add(box(9.02, 0.04, 0.04), stageGlow, -34.5, ny, 6.01);
+  }
+  stat.add(box(0.04, 0.04, 3.8), stageGlow, -29.99, 0.95, -4.1);
+  stat.add(box(0.04, 0.04, 3.8), stageGlow, -29.99, 0.95, 4.1);
   // неоновые ступени (0.4 / 0.8 / 1.2 — запрыгивать не нужно)
   solid(-29.4, 0, 1.2, 8, 0, 0.8, stageMat);
   solid(-28.2, 0, 1.2, 8, 0, 0.4, stageMat);
-  stat.add(box(0.12, 0.08, 8), glowMat(0x00f0ff, 2.4), -28.84, 0.84, 0);
-  stat.add(box(0.12, 0.08, 8), glowMat(0x00f0ff, 2.4), -27.64, 0.44, 0);
-  stat.add(box(0.12, 0.08, 8), glowMat(0x00f0ff, 2.4), -27.0, 0.04, 0);
+  stat.add(box(0.12, 0.08, 8), glowMat(0x19e6d8, 1.5), -28.84, 0.84, 0);
+  stat.add(box(0.12, 0.08, 8), glowMat(0x19e6d8, 1.5), -27.64, 0.44, 0);
+  stat.add(box(0.12, 0.08, 8), glowMat(0x19e6d8, 1.5), -27.0, 0.04, 0);
 
   // сабвуферы по бокам сцены
   const woofGeo = cyl(0.5, 0.5, 0.1, 20);
-  const woofMat = glowMat(stageColor, 1.8);
+  const woofMat = glowMat(stageColor, 1.3);
   for (const sz of [-4.8, 4.8]) {
     solid(-37.8, sz, 1.6, 1.9, 1.2, 3.7, speakerMat);
+    // неоновый кант колонки
+    stat.add(box(0.05, 0.05, 1.9), stageGlow, -36.98, 3.68, sz);
+    stat.add(box(0.05, 0.05, 1.9), stageGlow, -36.98, 1.24, sz);
+    stat.add(box(0.05, 2.5, 0.05), stageGlow, -36.98, 2.45, sz - 0.93);
+    stat.add(box(0.05, 2.5, 0.05), stageGlow, -36.98, 2.45, sz + 0.93);
     const big = new THREE.Mesh(woofGeo, woofMat);
     big.rotation.z = Math.PI / 2;
     big.position.set(-36.95, 1.95, sz);
@@ -566,7 +766,7 @@ export function buildLobby(): BuiltLobby {
     grp.add(plane);
     const gb = new GeoBatch();
     gb.add(box(w + 0.8, h + 0.8, 0.3), stdMat(0x1a1030, 0.3, 0.6), 0, 0, -0.19);
-    const g2 = glowMat(neon, 2.6);
+    const g2 = glowMat(neon, 1.8);
     gb.add(box(w + 0.6, 0.2, 0.2), g2, 0, h / 2 + 0.2, 0.04);
     gb.add(box(w + 0.6, 0.2, 0.2), g2, 0, -h / 2 - 0.2, 0.04);
     gb.add(box(0.2, h + 0.6, 0.2), g2, -w / 2 - 0.2, 0, 0.04);
@@ -772,28 +972,51 @@ export function buildLobby(): BuiltLobby {
 
   // ───── здания по периметру ─────
   type Face = '+x' | '-x' | '+z' | '-z';
-  const palettes: Array<[number, number]> = [
-    [0xb5533c, 0x6b2a2a],
-    [0xe8d3a2, 0x7a4a2a],
-    [0x8a5a33, 0x3b2a1c],
-    [0x6f86b0, 0x35466b],
-    [0xd98e5b, 0x7a3d2d],
+  // кирпичные стены и черепичные крыши: [hue, sat, light]
+  const brickSpecs: Array<[number, number, number]> = [
+    [12, 52, 44],
+    [38, 42, 70],
+    [26, 46, 38],
+    [214, 20, 50],
+    [22, 60, 58],
   ];
+  const roofSpecs: Array<[number, number, number]> = [
+    [4, 44, 38],
+    [22, 40, 34],
+    [20, 36, 28],
+    [218, 28, 34],
+    [8, 48, 36],
+  ];
+  const wallMats = brickSpecs.map(([hh, ss, ll]) => {
+    const t = brickTexture(hh, ss, ll);
+    textures.push(t);
+    const mt = new THREE.MeshStandardNodeMaterial({ map: t, roughness: 0.88, metalness: 0 });
+    ownMats.push(mt);
+    return mt;
+  });
+  const roofMats = roofSpecs.map(([hh, ss, ll]) => {
+    const t = roofTexture(hh, ss, ll);
+    t.repeat.set(3, 2);
+    textures.push(t);
+    const mt = new THREE.MeshStandardNodeMaterial({ map: t, roughness: 0.75, metalness: 0 });
+    ownMats.push(mt);
+    return mt;
+  });
   const buildingFloors = (i: number): number => 2 + Math.floor(hash(i * 3.7 + 11) * 3);
   let bi = 0;
   /** Здание: центр (cx, cz), размеры w (вдоль стены) × d (вглубь), face — сторона к площади. */
   const building = (cx: number, cz: number, w: number, d: number, face: Face): void => {
     const idx = bi++;
-    const [bodyC, roofC] = palettes[idx % palettes.length];
     const floors = buildingFloors(idx);
     const fh = 3.2;
     const h = floors * fh;
     const alongX = face === '+z' || face === '-z';
     const bw = alongX ? w : d;
     const bd = alongX ? d : w;
-    const bodyMat = stdMat(bodyC, 0, 0.85);
-    const roofMat = stdMat(roofC, 0, 0.8);
-    stat.add(box(bw, h, bd), bodyMat, cx, h / 2, cz);
+    const bodyMat = wallMats[idx % wallMats.length];
+    const roofMat = roofMats[idx % roofMats.length];
+    const frameMat = idx % 2 === 0 ? stdMat(0xf4efe4, 0, 0.7) : stdMat(0x4a2a14, 0, 0.8);
+    stat.add(texBox(bw, h, bd, 1 / 2.4), bodyMat, cx, h / 2, cz);
     addCollider(cx, cz, bw, bd, 0, h);
     // карниз
     stat.add(box(bw + 0.5, 0.3, bd + 0.5), stdMat(0xf2e7cf, 0, 0.8), cx, h + 0.15, cz);
@@ -814,16 +1037,23 @@ export function buildLobby(): BuiltLobby {
         const u = -((alongX ? bw : bd) / 2) + span * (c + 0.5);
         const wx = cx + nx * wallOff + (alongX ? u : 0);
         const wz = cz + nz * wallOff + (alongX ? 0 : u);
+        // объёмная рама + глянцевое стекло + крестовина + подоконник
         if (alongX) {
-          stat.add(box(1.0, 1.3, 0.08), windowGlow, wx, wy, wz);
-          const arch = cyl(0.5, 0.5, 0.08, 10);
-          stat.add(arch, windowGlow, wx, wy + 0.65, wz, Math.PI / 2, 0, 0);
-          stat.add(box(1.25, 0.14, 0.14), roofMat, wx, wy - 0.72, wz);
+          stat.add(box(1.2, 1.4, 0.06), frameMat, wx, wy, wz);
+          stat.add(cyl(0.6, 0.6, 0.06, 12), frameMat, wx, wy + 0.65, wz, Math.PI / 2, 0, 0);
+          stat.add(box(1.0, 1.3, 0.1), glass, wx, wy, wz);
+          stat.add(cyl(0.5, 0.5, 0.1, 10), glass, wx, wy + 0.65, wz, Math.PI / 2, 0, 0);
+          stat.add(box(0.07, 1.84, 0.13), frameMat, wx, wy + 0.25, wz);
+          stat.add(box(1.0, 0.07, 0.13), frameMat, wx, wy + 0.3, wz);
+          stat.add(box(1.4, 0.14, 0.2), frameMat, wx, wy - 0.76, wz);
         } else {
-          stat.add(box(0.08, 1.3, 1.0), windowGlow, wx, wy, wz);
-          const arch = cyl(0.5, 0.5, 0.08, 10);
-          stat.add(arch, windowGlow, wx, wy + 0.65, wz, 0, 0, Math.PI / 2);
-          stat.add(box(0.14, 0.14, 1.25), roofMat, wx, wy - 0.72, wz);
+          stat.add(box(0.06, 1.4, 1.2), frameMat, wx, wy, wz);
+          stat.add(cyl(0.6, 0.6, 0.06, 12), frameMat, wx, wy + 0.65, wz, 0, 0, Math.PI / 2);
+          stat.add(box(0.1, 1.3, 1.0), glass, wx, wy, wz);
+          stat.add(cyl(0.5, 0.5, 0.1, 10), glass, wx, wy + 0.65, wz, 0, 0, Math.PI / 2);
+          stat.add(box(0.13, 1.84, 0.07), frameMat, wx, wy + 0.25, wz);
+          stat.add(box(0.13, 0.07, 1.0), frameMat, wx, wy + 0.3, wz);
+          stat.add(box(0.2, 0.14, 1.4), frameMat, wx, wy - 0.76, wz);
         }
       }
     }
@@ -855,43 +1085,65 @@ export function buildLobby(): BuiltLobby {
     ];
     offs.forEach(([ox, oz], k) => treeSpots.push([lx + ox, lz + oz, 0.9 + hash(i * 5 + k + 3) * 0.55]));
   });
-  const edgeTrees: Array<[number, number]> = [
-    [-41, -20],
-    [-41, 22],
-    [41, -28],
-    [41, 26],
-    [41, 0],
-    [-24, -41],
-    [-8, -41],
-    [8, -41],
-    [24, -41],
-    [-41, -30],
-  ];
   edgeTrees.forEach(([x, z], k) => treeSpots.push([x, z, 0.85 + hash(k + 70) * 0.55]));
 
-  const trunkGeo = cyl(0.22, 0.3, 1.6, 8);
-  const leafGeo = new THREE.ConeGeometry(1.5, 3.2, 9);
-  const trunkMesh = new THREE.InstancedMesh(trunkGeo, stdMat(0x6b4423, 0, 0.9), treeSpots.length);
-  const leafLow = new THREE.InstancedMesh(leafGeo, stdMat(0x2f9a45, 0, 0.8), treeSpots.length);
-  const leafHigh = new THREE.InstancedMesh(leafGeo, stdMat(0x3fb857, 0, 0.8), treeSpots.length);
+  // пышные многоярусные кроны: 4 скруглённых яруса от тёмного к светлому + ствол и ветви
+  const trunkMat = stdMat(0x6b4423, 0, 0.9);
+  const treeCount = treeSpots.length;
+  const trunkMesh = new THREE.InstancedMesh(cyl(0.2, 0.3, 1.9, 8), trunkMat, treeCount);
+  const branchMesh = new THREE.InstancedMesh(cyl(0.07, 0.12, 1.0, 6), trunkMat, treeCount * 2);
+  const tierGeo = new THREE.SphereGeometry(1, 12, 9);
+  const tierMeshes = [0x2a8f45, 0x36a64f, 0x4cc060, 0x6bd470].map(
+    (c) => new THREE.InstancedMesh(tierGeo, stdMat(c, 0, 0.8), treeCount),
+  );
+  // [радиус, высота центра, сжатие по Y]
+  const TIERS: Array<[number, number, number]> = [
+    [1.7, 2.1, 0.82],
+    [1.4, 3.0, 0.8],
+    [1.1, 3.8, 0.8],
+    [0.75, 4.5, 0.85],
+  ];
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
+  const qa = new THREE.Quaternion();
+  const qb = new THREE.Quaternion();
   const p = new THREE.Vector3();
   const sc = new THREE.Vector3();
-  for (let i = 0; i < treeSpots.length; i++) {
+  const AX_Y = new THREE.Vector3(0, 1, 0);
+  const AX_Z = new THREE.Vector3(0, 0, 1);
+  for (let i = 0; i < treeCount; i++) {
     const [x, z, s] = treeSpots[i];
+    const rot = hash(i * 3 + 1) * Math.PI * 2;
     q.identity();
     sc.set(s, s, s);
-    m.compose(p.set(x, 0.8 * s, z), q, sc);
+    m.compose(p.set(x, 0.95 * s, z), q, sc);
     trunkMesh.setMatrixAt(i, m);
-    m.compose(p.set(x, 2.6 * s, z), q, sc);
-    leafLow.setMatrixAt(i, m);
-    sc.set(s * 0.72, s * 0.8, s * 0.72);
-    m.compose(p.set(x, 4.1 * s, z), q, sc);
-    leafHigh.setMatrixAt(i, m);
+    qa.setFromAxisAngle(AX_Y, rot);
+    for (let b = 0; b < 2; b++) {
+      const tilt = b === 0 ? 0.75 : -0.75;
+      qb.setFromAxisAngle(AX_Z, tilt);
+      q.copy(qa).multiply(qb);
+      p.set(-Math.sin(tilt) * 0.5 * s, Math.cos(tilt) * 0.5 * s, 0).applyQuaternion(qa);
+      p.x += x;
+      p.y += 1.3 * s;
+      p.z += z;
+      m.compose(p, q, sc);
+      branchMesh.setMatrixAt(i * 2 + b, m);
+    }
+    q.identity();
+    for (let t2 = 0; t2 < TIERS.length; t2++) {
+      const [r, ty, flat] = TIERS[t2];
+      sc.set(r * s, r * s * flat, r * s);
+      m.compose(
+        p.set(x + (hash(i * 7 + t2) - 0.5) * 0.35 * s, ty * s, z + (hash(i * 11 + t2) - 0.5) * 0.35 * s),
+        q,
+        sc,
+      );
+      tierMeshes[t2].setMatrixAt(i, m);
+    }
     addCollider(x, z, 0.5 * s, 0.5 * s, 0, 3 * s);
   }
-  for (const im of [trunkMesh, leafLow, leafHigh]) {
+  for (const im of [trunkMesh, branchMesh, ...tierMeshes]) {
     im.castShadow = true;
     im.receiveShadow = false;
     im.instanceMatrix.needsUpdate = true;
@@ -948,8 +1200,9 @@ export function buildLobby(): BuiltLobby {
       for (const t2 of textures) t2.dispose();
       for (const mt of ownMats) mt.dispose();
       trunkMesh.dispose();
-      leafLow.dispose();
-      leafHigh.dispose();
+      branchMesh.dispose();
+      for (const tm of tierMeshes) tm.dispose();
+      tierGeo.dispose();
       root.removeFromParent();
     },
   };
