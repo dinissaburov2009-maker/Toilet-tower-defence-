@@ -6,19 +6,18 @@ import { EnemyRenderer } from './render/EnemyRenderer';
 import { VfxPool } from './render/VfxPool';
 import { TowerRenderer } from './render/TowerRenderer';
 import { buildMap } from './render/MapBuilder';
-import { MAP_IDS } from './core/data/maps';
 import { EV } from './core/entities';
-import type { Difficulty, MapId } from './core/types';
 import { sound } from './audio/SoundEngine';
-import { isErudaWanted, setEruda } from './debug';
 import { useMatchStore } from './store/matchStore';
-import { useMetaStore } from './store/metaStore';
+import { useMetaStore, type GraphicsLevel } from './store/metaStore';
 import { BattleHud } from './ui/BattleHud';
+import { InstallCard } from './ui/InstallCard';
+import { Lobby } from './ui/Lobby';
 
 /**
- * ЭТАП 4.2 — временный корень: сцена + боевой HUD из store/ и ui/.
- * Отладочное меню слева (карта, сложность, графика, eruda, +5000) заменится
- * Лобби/Настройками в Этапах 4.3–4.4 вместе с роутером Lobby <-> Battle.
+ * Корень: один движок на всё время жизни приложения.
+ * Экран выбирается по matchStore.sim: нет матча — Lobby, есть — сцена + BattleHud.
+ * В лобби кадр не рисуется (engine.rendering = false), чтобы не тратить батарею.
  */
 
 interface Game {
@@ -27,9 +26,6 @@ interface Game {
   enemies: EnemyRenderer;
   vfx: VfxPool;
 }
-
-const PRESET_ORDER: GraphicsPreset[] = ['low', 'medium', 'high'];
-const DIFF_ORDER: Difficulty[] = ['easy', 'normal', 'nightmare', 'endless'];
 
 export default function App() {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -40,13 +36,10 @@ export default function App() {
   const presetRef = useRef<GraphicsPreset>(useMetaStore.getState().graphics);
 
   const [ready, setReady] = useState(false);
-  const [pickMap, setPickMap] = useState<MapId>('neon_city');
-  const [pickDiff, setPickDiff] = useState<Difficulty>('easy');
-  const [preset, setPreset] = useState<GraphicsPreset>(presetRef.current);
-  const [eruda, setErudaState] = useState<boolean>(isErudaWanted());
   const [error, setError] = useState<string | null>(null);
 
   const sim = useMatchStore((s) => s.sim);
+  const showFps = useMetaStore((s) => s.showFps);
 
   // ───────── движок: один раз ─────────
   useEffect(() => {
@@ -92,13 +85,11 @@ export default function App() {
     };
   }, []);
 
-  // ───────── пока нет матча (старт или «Выйти») — запускаем выбранный ─────────
+  // ───────── в лобби сцену не рисуем ─────────
   useEffect(() => {
-    if (!ready || sim) return;
-    const store = useMatchStore.getState();
-    if (store.sim) return;
-    if (!store.startMatch(pickMap, pickDiff)) store.startMatch('neon_city', pickDiff);
-  }, [ready, sim, pickMap, pickDiff]);
+    const g = gameRef.current;
+    if (g) g.eng.rendering = sim !== null;
+  }, [ready, sim]);
 
   // ───────── сцена матча: карта, башни, кадр ─────────
   useEffect(() => {
@@ -241,56 +232,15 @@ export default function App() {
     };
   }, [ready, sim]);
 
-  // ───────── отладочное меню ─────────
-  const begin = (m: MapId, d: Difficulty): void => {
-    const store = useMatchStore.getState();
-    if (!store.startMatch(m, d)) store.startMatch('neon_city', d);
-  };
-
-  const cycleMap = () => {
-    sound.unlock();
-    sound.play('ui');
-    const meta = useMetaStore.getState();
-    const open = MAP_IDS.filter((id) => meta.isMapUnlocked(id));
-    const next = open[(open.indexOf(pickMap) + 1) % open.length];
-    setPickMap(next);
-    begin(next, pickDiff);
-  };
-
-  const cycleDiff = () => {
-    sound.unlock();
-    sound.play('ui');
-    const next = DIFF_ORDER[(DIFF_ORDER.indexOf(pickDiff) + 1) % DIFF_ORDER.length];
-    setPickDiff(next);
-    begin(pickMap, next);
-  };
-
-  const cyclePreset = () => {
-    sound.unlock();
-    sound.play('ui');
-    const next = PRESET_ORDER[(PRESET_ORDER.indexOf(preset) + 1) % PRESET_ORDER.length];
-    presetRef.current = next;
-    setPreset(next);
-    useMetaStore.getState().setGraphics(next);
-    const g = gameRef.current;
-    if (!g) return;
-    g.eng.setPreset(next);
-    g.enemies.setShadows(PRESETS[next].shadows);
-    towersRef.current?.setShadows(PRESETS[next].shadows);
-    g.vfx.setParticleScale(g.eng.particleScale);
-  };
-
-  const cheat = () => {
-    sound.unlock();
-    useMatchStore.getState().sim?.addCash(5000);
-    sound.play('coin');
-  };
-
-  const toggleEruda = () => {
-    sound.unlock();
-    const next = !eruda;
-    setErudaState(next);
-    void setEruda(next);
+  // ───────── графика из Настроек -> живой движок ─────────
+  const applyGraphics = (g: GraphicsLevel): void => {
+    presetRef.current = g;
+    const game = gameRef.current;
+    if (!game) return;
+    game.eng.setPreset(g);
+    game.enemies.setShadows(PRESETS[g].shadows);
+    towersRef.current?.setShadows(PRESETS[g].shadows);
+    game.vfx.setParticleScale(game.eng.particleScale);
   };
 
   return (
@@ -299,34 +249,20 @@ export default function App() {
         <canvas ref={canvasRef} />
       </div>
 
-      <BattleHud />
-
-      <div className="dbg">
-        <div className="chip" ref={statsRef}>
-          init…
-        </div>
-        <button className="btn" onClick={cycleMap}>
-          Карта
-        </button>
-        <button className="btn" onClick={cycleDiff}>
-          {pickDiff}
-        </button>
-        <button className="btn" onClick={cyclePreset}>
-          Графика: {preset}
-        </button>
-        <button className="btn" onClick={cheat}>
-          +5000
-        </button>
-        <button className={`btn ${eruda ? 'on' : ''}`} onClick={toggleEruda}>
-          eruda
-        </button>
-      </div>
-
-      {error && (
-        <div className="chip" style={{ position: 'fixed', top: '30%', left: 16, right: 16, whiteSpace: 'pre-wrap' }}>
-          Ошибка запуска: {error}
-        </div>
+      {sim ? (
+        <>
+          <BattleHud />
+          {showFps && (
+            <div className="chip fps" ref={statsRef}>
+              …
+            </div>
+          )}
+        </>
+      ) : (
+        <Lobby onGraphicsChange={applyGraphics} canPlay={ready} extra={<InstallCard />} />
       )}
+
+      {error && <div className="chip err">Ошибка запуска: {error}</div>}
     </>
   );
 }
