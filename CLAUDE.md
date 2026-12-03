@@ -54,6 +54,7 @@
   - [x] Этап 3 — PortraitRenderer + Roblox Comic UI (делится на 3 части; код написан, `tsc`/`build` НЕ прогонялись):
     - [x] 3A — `PortraitRenderer`, `Portrait.tsx`, `comic.css`, `icons.tsx`, `rank.ts`, `LobbyHud.tsx`, подключение в `App` (код написан; `tsc`/`build` НЕ прогонялись)
     - [x] 3B — `YourUnitsModal` + новый `SummonModal` + ящики/продажа в `metaStore` (код написан; `tsc`/`build` НЕ прогонялись)
+    - [x] 3B (редизайн по скринам) — `YourUnitsModal`, `IndexModal`, `SummonModal`, `QuestsModal`, `ShopModal`, `UnitTip.tsx`, `units.css`; `Modal` получил `left`/`footerClass`/`cardClass`; Daily/Weekly квесты сбрасываются по периодам (`metaStore.questBase`, `rollQuests`, `questProgress`, `questResetIn`) (код написан; `tsc`/`build` НЕ прогонялись)
     - [x] 3C — `IndexModal`, `ShopModal`, `QuestsModal`, `CrateReveal`, `core/data/quests.ts`; эмодзи `UNIT_ICON`, 2D-`Lobby` и `InventoryModal` удалены; в `metaStore`: статистика, квесты, бустеры, Titan/Spider Crate (код написан; `tsc`/`build` НЕ прогонялись)
   - [ ] Этап 4 — персонаж в бою, переключатель камеры, графика карт/моделей
   - [ ] Этап 5 — metaStore v2 (инстансы юнитов, XP/ранг, бустеры, квесты) — заменён новым планом (см. «Состояние Этапа 1 (1.1–1.4)»)
@@ -172,3 +173,11 @@
 - render: `ModelFactory.BUILDERS` — все 10 юнитов (TV Woman: фиолетовый костюм, оранжевый гипно-проектор; Pumpkin Farmer: грядка с тыквами и пугалом, число тыкв растёт с уровнем); `PortraitRenderer.RARITY_COLOR` на 8 редкостей; `TowerRenderer.setGhost(unitId, x, z, valid, rotation = 0)`; `LobbyMapBuilder.RARITY_ROWS` — 8 редкостей, табло рисует только строки с шансом > 0 (Exclusive скрыт).
 - ui: общие `RARITIES`, `RARITY_NAMES`, `RARITY_RANK`, `revealSound` — в `ui/common.tsx`; CSS-классы `.r-<rarity>` для всех 8 редкостей в `index.css`; `ui/rank.ts` `computeRank(totalDamage)`; `BattleHud`/`ZoneModals`/`LobbyHud` показывают все 6 сложностей; `QuestsModal` берёт снимок из `metaStore.questInput()`.
 - Не входит в Этап 1: кнопка поворота призрака в боевом HUD (в сторе `rotatePlacing` есть), визуальный редизайн лобби/окон/HUD (Этапы 2–4).
+
+## Контракты Этапа 3B (редизайн по скриншотам)
+- `ui/common.tsx` `Modal`: новые необязательные пропсы `left` (вкладки за левой рамкой), `footerClass` (`yu-foot` — прозрачная подложка с отдельными кнопками), `cardClass` (`qs-win` — белая панель Quests!, `sc-win`, `sh-win`, `yu-card-win`).
+- `ui/UnitTip.tsx`: `UnitTip` (белый тултип юнита: имя, редкость, тип Farm/AOE/Splash/Beam/Single, `Damage/Cooldown/DPS/Range: X -> Y`, `children` — кнопки) и `TipShell` (произвольное содержимое, позиционируется у `DOMRect` нажатого элемента, тап мимо — закрыть).
+- `YourUnitsModal`: сетка по экземплярам `instances`, галочка = uid в `loadout`; Equip/Unequip — `toggleLoadoutInstance(uid)`, продажа — `sellInstances(uids)` (экипированные не продаются, последний юнит коллекции остаётся).
+- `SummonModal`: левая колонка — `getSummonStock(now)` выбранного ящика, таймер `Resetting in: MM:SS` в шапке, Auto Sell — `side` за рамкой (на ≤780px дублируется внутри карточки), `Index` — `footer`.
+- Квесты: `QUESTS` (Daily: Kill 500 Toilets, Place 25 Units, Beat 100 Waves; Weekly: Kill 5000 Toilets, Beat 500 Waves, Beat Insane Mode, Place 125 Units). Прогресс Daily/Weekly = статистика минус снимок `questBase[period].input`; период меняется в полночь / в понедельник 00:00 по локальному времени, `rollQuests()` обнуляет прогресс и забранные награды периода (вызывается при открытии Quests, каждую секунду в окне и при изменении статистики в `useClaimableQuests`).
+- Shop: одна панель — Injured Titan Crate / Exclusive Spider Crate (Buy 1/3/10), Potions, Daily & Codes.
