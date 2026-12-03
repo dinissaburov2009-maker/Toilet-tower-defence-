@@ -66,7 +66,6 @@ export function unitStatLines(id: UnitId, level: number): UnitStatLine[] {
   const out: UnitStatLine[] = [];
   if (u.attack === 'farm') {
     out.push({ label: 'Cash за волну', value: fmtNum(s.waveIncome) });
-    out.push({ label: 'Cash тиком', value: `${s.tickIncome} / ${dec(s.cooldown)}с` });
     return out;
   }
   if (u.attack === 'beam') {

@@ -44,8 +44,6 @@ function statRows(u: UnitDef): Row[] {
   if (u.attack === 'farm') {
     return [
       { k: 'Cash / волна', from: fmtNum(a.waveIncome), to: fmtNum(b.waveIncome) },
-      { k: 'Cash / тик', from: String(a.tickIncome), to: String(b.tickIncome) },
-      { k: 'Cooldown', from: `${dec(a.cooldown)}s`, to: `${dec(b.cooldown)}s` },
     ];
   }
   return [
