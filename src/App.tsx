@@ -6,11 +6,12 @@ import { EnemyRenderer } from './render/EnemyRenderer';
 import { VfxPool } from './render/VfxPool';
 import { TowerRenderer } from './render/TowerRenderer';
 import { buildMap } from './render/MapBuilder';
-import { buildLobby, type LobbyZone } from './render/LobbyMapBuilder';
+import { buildLobby, type BuiltLobby, type LobbyZone } from './render/LobbyMapBuilder';
 import { PlayerController } from './render/PlayerController';
 import { generatePortraits } from './render/PortraitRenderer';
 import { EV } from './core/entities';
-import type { MapId, UnitId } from './core/types';
+import { MAPS } from './core/data/maps';
+import type { Difficulty, MapId, UnitId } from './core/types';
 import { sound } from './audio/SoundEngine';
 import { useMatchStore, type CamMode } from './store/matchStore';
 import { useMetaStore, type GraphicsLevel } from './store/metaStore';
@@ -18,7 +19,7 @@ import { BattleHud } from './ui/BattleHud';
 import { LobbyHud } from './ui/LobbyHud';
 import { IndexModal } from './ui/IndexModal';
 import { SummonModal } from './ui/SummonModal';
-import { AfkHud, MatchModal, TradingModal } from './ui/ZoneModals';
+import { AfkHud, MapLoading, PodBar, SoonMapModal, TradingModal, startProblem } from './ui/ZoneModals';
 import { TouchControls } from './ui/TouchControls';
 
 /**
@@ -27,8 +28,19 @@ import { TouchControls } from './ui/TouchControls';
  * есть — сцена боя + BattleHud. Кадр рисуется всегда (engine.rendering = true).
  */
 
-/** Окно, открытое входом в зону 3D-лобби. */
-type ZoneModal = { kind: 'summon' } | { kind: 'index' } | { kind: 'match'; mapId?: MapId; endless: boolean } | { kind: 'trading' };
+/** Полноэкранное окно, открытое входом в зону 3D-лобби (кабинки карт окон не открывают — у них PodBar). */
+type ZoneModal = { kind: 'summon' } | { kind: 'index' } | { kind: 'soon'; title: string } | { kind: 'trading' };
+
+/** Кабинка карты, в которой стоит игрок (отсчёт 9..1 и панель PodBar). */
+interface PodState {
+  id: string;
+  title: string;
+  endless: boolean;
+}
+
+/** Старт отсчёта кабинки и время экрана загрузки перед матчем. */
+const POD_COUNTDOWN = 9;
+const LOADING_MS = 350;
 
 interface Game {
   eng: Engine;
@@ -54,6 +66,14 @@ export default function App() {
   /** Открыто окно HUD лобби (Units, Settings, Matchmaking …): джойстик прячем. */
   const [hudBusy, setHudBusy] = useState(false);
   const afkZoneRef = useRef<LobbyZone | null>(null);
+  const lobbyRef = useRef<BuiltLobby | null>(null);
+  /** Кабинка карты под игроком, отсчёт, выбранные карта/сложность и экран загрузки. */
+  const [pod, setPod] = useState<PodState | null>(null);
+  const [podCount, setPodCount] = useState(POD_COUNTDOWN);
+  const [podMap, setPodMap] = useState<MapId>('toilet_city');
+  const [podDiff, setPodDiff] = useState<Difficulty>('easy');
+  const [loading, setLoading] = useState<string | null>(null);
+  const loadingRef = useRef(false);
 
   const sim = useMatchStore((s) => s.sim);
   const camMode = useMatchStore((s) => s.camMode);
@@ -119,6 +139,7 @@ export default function App() {
     if (!ready || !g || sim) return;
     const { eng, cam, player } = g;
     const lobby = buildLobby();
+    lobbyRef.current = lobby;
     eng.rendering = true;
     eng.applyLighting('day');
     eng.setSkyVisible(true);
@@ -142,7 +163,14 @@ export default function App() {
           setZoneModal({ kind: 'summon' });
           break;
         case 'match':
-          setZoneModal({ kind: 'match', mapId: z.mapId, endless: z.endless === true });
+          // окно не открываем: игрок видит кабинку и может сойти; отсчёт и PodBar ведёт App
+          setPodMap(z.mapId ?? 'toilet_city');
+          setPodDiff('easy');
+          setPodCount(POD_COUNTDOWN);
+          setPod({ id: z.id, title: z.title, endless: z.endless === true });
+          break;
+        case 'soon':
+          setZoneModal({ kind: 'soon', title: z.soonTitle ?? z.title });
           break;
         case 'trading':
           setZoneModal({ kind: 'trading' });
@@ -164,9 +192,15 @@ export default function App() {
       if (active) {
         const dx = px - active.x;
         const dz = pz - active.z;
-        const lr = active.r + 0.9;
+        // выход шире входа (гистерезис); у кабинок запас мал: подиум 5.6 × 5.6, круг входа r = 2.3
+        const lr = active.r + (active.pod ? 0.3 : 0.9);
         if (dx * dx + dz * dz > lr * lr || Math.abs(py - active.y) > 2.2) {
           if (active.kind === 'afk') setAfk(false);
+          if (active.kind === 'match' && !loadingRef.current) {
+            // сошёл с подиума до старта: отсчёт отменяется, рамка снова зелёная, PodBar исчезает
+            setPod(null);
+            lobby.setPodState(null);
+          }
           active = null;
           lobby.setActiveZone(null);
         }
@@ -190,6 +224,10 @@ export default function App() {
       off();
       setZoneModal(null);
       setAfk(false);
+      setPod(null);
+      setLoading(null);
+      loadingRef.current = false;
+      lobbyRef.current = null;
       afkZoneRef.current = null;
       player.setActive(false);
       player.colliders = [];
@@ -414,6 +452,39 @@ export default function App() {
     };
   }, [ready, sim]);
 
+  // ───────── старт матча из лобби: экран загрузки 0.35 с, затем startMatch ─────────
+  const beginMatch = (map: MapId, diff: Difficulty): void => {
+    if (loadingRef.current || startProblem(map) !== null) return;
+    loadingRef.current = true;
+    setLoading(MAPS[map].name);
+    window.setTimeout(() => {
+      sound.play('wave');
+      if (!useMatchStore.getState().startMatch(map, diff)) {
+        loadingRef.current = false;
+        setLoading(null);
+      }
+    }, LOADING_MS);
+  };
+
+  // ───────── отсчёт кабинки 9..1: рамка красная, на 3D-табличке число; 0 — старт ─────────
+  const podProblem = pod ? startProblem(podMap) : null;
+  useEffect(() => {
+    const lobby = lobbyRef.current;
+    if (!pod || !lobby || loading !== null || hudBusy) return;
+    if (podProblem !== null) {
+      lobby.setPodState(pod.id, undefined, 1); // старт невозможен — рамка зелёная, отсчёта нет
+      return;
+    }
+    if (podCount <= 0) {
+      beginMatch(podMap, pod.endless ? 'endless' : podDiff);
+      return;
+    }
+    lobby.setPodState(pod.id, podCount, 1);
+    const id = window.setTimeout(() => setPodCount((c) => c - 1), 1000);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pod, podCount, podProblem, loading, hudBusy]);
+
   // ───────── выход из AFK World: телепорт перед порталом (зона отпустит режим сама) ─────────
   const exitAfk = (): void => {
     const g = gameRef.current;
@@ -459,21 +530,40 @@ export default function App() {
             <LobbyHud canPlay={ready} onGraphicsChange={applyGraphics} onBusy={setHudBusy} />
           )}
           <TouchControls
-            hidden={zoneModal !== null || hudBusy}
+            hidden={zoneModal !== null || hudBusy || loading !== null}
             onMove={(x, y) => gameRef.current?.player.setJoystick(x, y)}
             onJump={() => gameRef.current?.player.jump()}
           />
           {afk && zoneModal === null && <AfkHud onExit={exitAfk} />}
           {zoneModal?.kind === 'summon' && <SummonModal onClose={() => setZoneModal(null)} onOpenIndex={() => setZoneModal({ kind: 'index' })} />}
           {zoneModal?.kind === 'index' && <IndexModal onClose={() => setZoneModal({ kind: 'summon' })} />}
-          {zoneModal?.kind === 'match' && (
-            <MatchModal
-              mapId={zoneModal.mapId}
-              endlessOnly={zoneModal.endless}
+          {pod && zoneModal === null && !hudBusy && loading === null && (
+            <PodBar
+              title={pod.title}
+              count={podProblem === null ? podCount : null}
+              players={1}
+              endless={pod.endless}
+              map={podMap}
+              diff={podDiff}
+              problem={podProblem}
               canPlay={ready}
-              onClose={() => setZoneModal(null)}
+              onDiff={setPodDiff}
+              onMap={setPodMap}
+              onStart={() => beginMatch(podMap, pod.endless ? 'endless' : podDiff)}
             />
           )}
+          {zoneModal?.kind === 'soon' && (
+            <SoonMapModal
+              title={zoneModal.title}
+              canPlay={ready}
+              onClose={() => setZoneModal(null)}
+              onStart={(m) => {
+                setZoneModal(null);
+                beginMatch(m, 'easy');
+              }}
+            />
+          )}
+          {loading !== null && <MapLoading title={loading} />}
           {zoneModal?.kind === 'trading' && <TradingModal onClose={() => setZoneModal(null)} />}
         </>
       )}
