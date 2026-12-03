@@ -150,6 +150,19 @@ interface MatchActions {
   setSpeed(s: SimSpeed): void;
   togglePause(): void;
   toggleAutoSkip(): void;
+
+  // ───── админ-панель (тесты, Этап 2.3): работают только при активном матче ─────
+  /** +Cash в бою. false — матча нет или он закончен. */
+  adminAddCash(n: number): boolean;
+  /** Восстановить HP базы до максимума. */
+  adminHealBase(): boolean;
+  /**
+   * Пропустить волны: запускает волну `текущая + n` (не выше последней). Волна запускается
+   * только когда предыдущая уже вся вышла на карту. Возвращает номер запущенной волны или 0.
+   */
+  adminSkipWaves(n: number): number;
+  /** Мгновенная победа: матч уходит в 'won', итоги применяются к профилю как обычно. */
+  adminWin(): boolean;
 }
 
 export type MatchState = MatchData & MatchActions;
@@ -519,6 +532,43 @@ export const useMatchStore = create<MatchState>()((set, get) => {
       if (!s.sim) return;
       s.sim.setAutoSkip(!s.sim.autoSkip);
       s.sync(s.sim, true);
+    },
+
+    adminAddCash: (n) => {
+      const sim = get().sim;
+      if (!sim || sim.status !== 'playing') return false;
+      sim.cash += Math.max(0, Math.floor(n));
+      get().sync(sim, true);
+      return true;
+    },
+
+    adminHealBase: () => {
+      const sim = get().sim;
+      if (!sim || sim.status !== 'playing') return false;
+      sim.baseHp = sim.baseMaxHp;
+      get().sync(sim, true);
+      return true;
+    },
+
+    adminSkipWaves: (n) => {
+      const sim = get().sim;
+      if (!sim || !sim.canStartWave) return 0;
+      const step = Math.max(1, Math.floor(n));
+      const target = sim.totalWaves > 0 ? Math.min(sim.totalWaves, sim.wave + step) : sim.wave + step;
+      // пропущенные волны не спавнятся: счётчик встаёт на target - 1, затем штатно стартует волна target
+      sim.wave = target - 1;
+      if (!sim.startNextWave()) return 0;
+      get().sync(sim, true);
+      return sim.wave;
+    },
+
+    adminWin: () => {
+      const sim = get().sim;
+      if (!sim || sim.status !== 'playing') return false;
+      if (sim.totalWaves > 0) sim.wave = sim.totalWaves;
+      sim.status = 'won';
+      get().sync(sim, true);
+      return true;
     },
   };
 });

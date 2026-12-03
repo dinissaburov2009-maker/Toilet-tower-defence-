@@ -16,7 +16,7 @@ import { RANKS, rankBonus, rankIndexFor } from '../core/data/ranks';
 import { ENEMY_IDS } from '../core/data/enemies';
 import { QUESTS, QUEST_IDS, isQuestDone, type BoosterKind, type QuestDef, type QuestInput } from '../core/data/quests';
 import type { Difficulty, EnemyId, MapId, Rarity, UnitId } from '../core/types';
-import { loadJSON, saveJSON } from './storage';
+import { getStorageAdapter, loadJSON, saveJSON } from './storage';
 
 /** Мета-профиль: валюта, коллекция (экземпляры юнитов), колода, ранги по Total Damage, прогресс, настройки. */
 
@@ -298,7 +298,43 @@ interface MetaActions {
   resetProfile(): void;
 }
 
-export type MetaState = ProfileData & MetaActions;
+/** Админ-панель для тестов (Этап 2.3): флаг видимости и экшены накрутки. Флаг не входит в профиль и не сбрасывается «Сбросить прогресс». */
+interface AdminApi {
+  /** Показывать плавающую кнопку Admin (переключатель в Настройках, ?admin=1 / ?debug=1 в URL). */
+  adminEnabled: boolean;
+  setAdminEnabled(on: boolean): void;
+  adminAddCoins(n: number): void;
+  adminAddGems(n: number): void;
+  /** Прибавить Total Damage (для мгновенной проверки рангов). */
+  adminAddDamage(n: number): void;
+  /** По одной копии каждого юнита игры. Возвращает число выданных экземпляров. */
+  adminGrantAllUnits(): number;
+  /** n случайных юнитов (равновероятно). Возвращает число выданных экземпляров. */
+  adminGrantRandomUnits(n: number, rng?: () => number): number;
+  /** +n бустеров 2x Coins и +n бустеров 2x Luck в запас. */
+  adminGrantBoosters(n: number): void;
+  /** Снова разрешить ежедневную награду (серия не меняется). */
+  adminResetDaily(): void;
+}
+
+export type MetaState = ProfileData & MetaActions & AdminApi;
+
+/** Ключ флага админ-панели в StorageAdapter. */
+export const ADMIN_KEY = 'ttd_admin';
+
+/** true, если в URL есть ?admin=1 или ?debug=1 (флаг в хранилище при этом не пишется). */
+export function isAdminForcedByUrl(): boolean {
+  try {
+    const q = new URLSearchParams(window.location.search);
+    return q.get('admin') === '1' || q.get('debug') === '1';
+  } catch {
+    return false;
+  }
+}
+
+function readAdminEnabled(): boolean {
+  return isAdminForcedByUrl() || getStorageAdapter().getItem(ADMIN_KEY) === '1';
+}
 
 const SAVE_KEY = 'ttd_profile_v3';
 const LEGACY_KEY_V2 = 'ttd_profile_v2';
@@ -687,6 +723,17 @@ export const useMetaStore = create<MetaState>()((set, get) => {
   };
 
   /** Продаёт экземпляры по правилам: без экипированных и не опустошая коллекцию. */
+  /** Добавляет экземпляры юнитов в коллекцию (админ-панель). Возвращает их число. */
+  const grantUnits = (ids: readonly UnitId[]): number => {
+    if (ids.length === 0) return 0;
+    const s = get();
+    const instances = [...s.instances];
+    let next = s.nextInstanceUid;
+    for (const id of ids) instances.push({ uid: instanceUid(next++), unitId: id });
+    set({ instances, nextInstanceUid: next, ...derive(instances) });
+    return ids.length;
+  };
+
   const sellByUids = (uids: string[]): number => {
     const s = get();
     const eligible: UnitInstance[] = [];
@@ -1010,6 +1057,48 @@ export const useMetaStore = create<MetaState>()((set, get) => {
     setShowFps: (v) => set({ showFps: v }),
 
     resetProfile: () => set(defaults()),
+
+    // ───── админ-панель (тесты) ─────
+    adminEnabled: readAdminEnabled(),
+
+    setAdminEnabled: (on) => {
+      getStorageAdapter().setItem(ADMIN_KEY, on ? '1' : '0');
+      set({ adminEnabled: on });
+    },
+
+    adminAddCoins: (n) => {
+      const s = get();
+      const v = Math.max(0, Math.floor(n));
+      set({ coins: s.coins + v, stats: withEarned(s.stats, v, 0) });
+    },
+
+    adminAddGems: (n) => {
+      const s = get();
+      const v = Math.max(0, Math.floor(n));
+      set({ gems: s.gems + v, stats: withEarned(s.stats, 0, v) });
+    },
+
+    adminAddDamage: (n) => {
+      const s = get();
+      set({ stats: { ...s.stats, totalDamage: s.stats.totalDamage + Math.max(0, Math.floor(n)) } });
+    },
+
+    adminGrantAllUnits: () => grantUnits(UNIT_IDS),
+
+    adminGrantRandomUnits: (n, rng = Math.random) => {
+      const ids: UnitId[] = [];
+      const count = Math.max(0, Math.floor(n));
+      for (let i = 0; i < count; i++) ids.push(UNIT_IDS[Math.min(UNIT_IDS.length - 1, Math.floor(rng() * UNIT_IDS.length))]);
+      return grantUnits(ids);
+    },
+
+    adminGrantBoosters: (n) => {
+      const s = get();
+      const v = Math.max(0, Math.floor(n));
+      set({ boosters: { ...s.boosters, coins: s.boosters.coins + v, luck: s.boosters.luck + v } });
+    },
+
+    adminResetDaily: () => set({ lastDaily: '' }),
   };
 });
 
