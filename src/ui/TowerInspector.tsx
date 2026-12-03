@@ -1,15 +1,15 @@
 import type { TargetMode } from '../core/types';
-import { UNITS } from '../core/data/units';
+import { TARGET_MODES, UNITS } from '../core/data/units';
 import { useMatchStore, type TowerStatsView } from '../store/matchStore';
 import { sound } from '../audio/SoundEngine';
 import { UnitIcon } from './Portrait';
 
-const MODES: { id: TargetMode; label: string }[] = [
-  { id: 'first', label: 'Первый' },
-  { id: 'last', label: 'Последний' },
-  { id: 'strongest', label: 'Сильный' },
-  { id: 'closest', label: 'Ближний' },
-];
+const MODE_LABEL: Record<TargetMode, string> = {
+  first: 'Первый',
+  last: 'Последний',
+  closest: 'Ближний',
+  strongest: 'Сильный',
+};
 
 const fmt = (n: number): string => {
   if (n >= 100000) return `${Math.round(n / 1000)}k`;
@@ -111,9 +111,9 @@ export function TowerInspector() {
 
       {!farm && (
         <div className="ti-modes" role="group" aria-label="Приоритет цели">
-          {MODES.map((m) => (
-            <button key={m.id} className={`ti-mode ${t.mode === m.id ? 'on' : ''}`} onClick={() => onMode(m.id)}>
-              {m.label}
+          {TARGET_MODES.map((m) => (
+            <button key={m} className={`ti-mode ${t.mode === m ? 'on' : ''}`} onClick={() => onMode(m)}>
+              {MODE_LABEL[m]}
             </button>
           ))}
         </div>
