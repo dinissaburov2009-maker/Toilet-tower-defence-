@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { Simulation, type SimSpeed, type SimStatus } from '../core/Simulation';
 import { ENEMIES } from '../core/data/enemies';
-import { MAX_LEVEL, UNIT_IDS } from '../core/data/units';
+import { MAX_LEVEL, MAX_TOWERS_ON_MAP, UNIT_IDS } from '../core/data/units';
 import type { Tower } from '../core/entities';
 import type { AttackKind, Difficulty, MapId, TargetMode, UnitId } from '../core/types';
 import { useMetaStore } from './metaStore';
@@ -54,7 +54,9 @@ export interface MatchOutcome {
   gems: number;
   unlockedMap: MapId | null;
   newBestWave: boolean;
-  xp: number;
+  /** Весь урон матча (идёт в ранги). */
+  totalDamage: number;
+  placedUnits: number;
   rankUp: string | null;
 }
 
@@ -96,6 +98,21 @@ interface MatchData {
   selected: TowerInfo | null;
 
   outcome: MatchOutcome | null;
+
+  /** Все поставленные башни (для Unit Manager!). */
+  towers: TowerInfo[];
+  /** Сколько башен сейчас стоит на карте. */
+  totalPlaced: number;
+  /** Лимит башен на карте. */
+  maxUnits: number;
+  /** Время матча, секунды симуляции. */
+  matchTime: number;
+  /** Прогресс по зачищенным волнам, 0..100. */
+  waveProgressPct: number;
+  /** Лента событий (последние 6 строк). */
+  feed: string[];
+  /** Поворот ставящейся башни, рад (шаг 90°). */
+  placeRotation: number;
 }
 
 interface MatchActions {
@@ -116,12 +133,18 @@ interface MatchActions {
   /** Поставить выбранного юнита; true при успехе (режим установки закрывается). */
   placeAt(x: number, z: number): boolean;
   /** Проверка для призрака: null — можно, иначе причина. */
-  placeCheck(x: number, z: number): 'cash' | 'limit' | 'blocked' | 'over' | 'none' | null;
+  placeCheck(x: number, z: number): 'cash' | 'limit' | 'map_limit' | 'blocked' | 'over' | 'none' | null;
+  /** Повернуть ставящуюся башню на +90°. */
+  rotatePlacing(): void;
 
   selectTower(uid: number | null): void;
   upgradeSelected(): boolean;
   sellSelected(): boolean;
   setTargetMode(mode: TargetMode): void;
+  /** Улучшить любую башню по uid (Unit Manager!). */
+  upgradeTower(uid: number): boolean;
+  /** Продать любую башню по uid (Unit Manager!). */
+  sellTower(uid: number): boolean;
 
   startWave(): void;
   setSpeed(s: SimSpeed): void;
@@ -200,6 +223,16 @@ function sameCounts(a: Counts, b: Counts): boolean {
   return true;
 }
 
+function sameTowerList(a: TowerInfo[], b: TowerInfo[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (!sameTower(a[i], b[i])) return false;
+  return true;
+}
+
+function sameFeed(a: string[], b: readonly string[]): boolean {
+  return a.length === b.length && (a.length === 0 || a[a.length - 1] === b[b.length - 1]);
+}
+
 let lastSyncAt = 0;
 
 const IDLE: MatchData = {
@@ -226,6 +259,13 @@ const IDLE: MatchData = {
   selectedUid: null,
   selected: null,
   outcome: null,
+  towers: [],
+  totalPlaced: 0,
+  maxUnits: MAX_TOWERS_ON_MAP,
+  matchTime: 0,
+  waveProgressPct: 0,
+  feed: [],
+  placeRotation: 0,
 };
 
 export const useMatchStore = create<MatchState>()((set, get) => {
@@ -239,7 +279,14 @@ export const useMatchStore = create<MatchState>()((set, get) => {
     const gems = abandon && s.difficulty !== 'endless' ? 0 : r.gems;
     const applied = useMetaStore
       .getState()
-      .applyMatchResult(s.mapId, s.difficulty, won, r.wave, coins, gems, { kills: r.kills, killedTypes: r.killedTypes });
+      .applyMatchResult(s.mapId, s.difficulty, won, r.wave, coins, gems, {
+        kills: r.kills,
+        killedTypes: r.killedTypes,
+        totalDamage: r.totalDamage,
+        placedUnits: r.placedUnits,
+        insaneWin: r.insaneWin,
+        timeSec: s.sim.time,
+      });
     set({
       outcome: {
         won,
@@ -250,7 +297,8 @@ export const useMatchStore = create<MatchState>()((set, get) => {
         gems,
         unlockedMap: applied.unlockedMap,
         newBestWave: applied.newBestWave,
-        xp: applied.xp,
+        totalDamage: Math.floor(r.totalDamage),
+        placedUnits: r.placedUnits,
         rankUp: applied.rankUp,
       },
       placing: null,
@@ -264,7 +312,8 @@ export const useMatchStore = create<MatchState>()((set, get) => {
 
     startMatch: (mapId, difficulty) => {
       const meta = useMetaStore.getState();
-      if (!meta.isMapUnlocked(mapId) || meta.loadout.length === 0) return false;
+      const deck = meta.loadoutUnitIds();
+      if (!meta.isMapUnlocked(mapId) || deck.length === 0) return false;
       const sim = new Simulation(mapId, difficulty, meta.startCashMul());
       lastSyncAt = 0;
       set({
@@ -273,7 +322,7 @@ export const useMatchStore = create<MatchState>()((set, get) => {
         matchId: get().matchId + 1,
         mapId,
         difficulty,
-        loadout: [...meta.loadout],
+        loadout: deck,
         counts: emptyCounts(),
       });
       get().sync(sim, true);
@@ -321,6 +370,18 @@ export const useMatchStore = create<MatchState>()((set, get) => {
       for (let i = 0; i < sim.towers.length; i++) counts[sim.towers[i].unitId]++;
       if (!sameCounts(s.counts, counts)) patch.counts = counts;
 
+      const totalPlaced = sim.towers.length;
+      if (s.totalPlaced !== totalPlaced) patch.totalPlaced = totalPlaced;
+      const matchTime = Math.floor(sim.time);
+      if (s.matchTime !== matchTime) patch.matchTime = matchTime;
+      const pct = sim.waveProgressPct;
+      if (s.waveProgressPct !== pct) patch.waveProgressPct = pct;
+      if (!sameFeed(s.feed, sim.feed)) patch.feed = [...sim.feed];
+
+      const infos: TowerInfo[] = [];
+      for (let i = 0; i < sim.towers.length; i++) infos.push(towerInfo(sim, sim.towers[i]));
+      if (!sameTowerList(s.towers, infos)) patch.towers = infos;
+
       if (s.selectedUid !== null) {
         const t = sim.findTower(s.selectedUid);
         if (!t) {
@@ -347,11 +408,17 @@ export const useMatchStore = create<MatchState>()((set, get) => {
     startPlacing: (id) => {
       const s = get();
       if (!s.sim || s.sim.status !== 'playing' || !s.loadout.includes(id)) return;
-      set({ placing: s.placing === id ? null : id, selectedUid: null, selected: null });
+      set({ placing: s.placing === id ? null : id, placeRotation: 0, selectedUid: null, selected: null });
     },
 
     cancelPlacing: () => {
-      if (get().placing !== null) set({ placing: null });
+      if (get().placing !== null) set({ placing: null, placeRotation: 0 });
+    },
+
+    rotatePlacing: () => {
+      const s = get();
+      if (s.placing === null) return;
+      set({ placeRotation: (s.placeRotation + Math.PI / 2) % (Math.PI * 2) });
     },
 
     placeCheck: (x, z) => {
@@ -363,9 +430,9 @@ export const useMatchStore = create<MatchState>()((set, get) => {
     placeAt: (x, z) => {
       const s = get();
       if (!s.sim || !s.placing) return false;
-      const t = s.sim.placeTower(s.placing, x, z);
+      const t = s.sim.placeTower(s.placing, x, z, s.placeRotation);
       if (!t) return false;
-      set({ placing: null });
+      set({ placing: null, placeRotation: 0 });
       s.sync(s.sim, true);
       return true;
     },
@@ -379,7 +446,7 @@ export const useMatchStore = create<MatchState>()((set, get) => {
       }
       const t = s.sim.findTower(uid);
       if (!t) return;
-      set({ selectedUid: uid, selected: towerInfo(s.sim, t), placing: null });
+      set({ selectedUid: uid, selected: towerInfo(s.sim, t), placing: null, placeRotation: 0 });
     },
 
     upgradeSelected: () => {
@@ -396,6 +463,25 @@ export const useMatchStore = create<MatchState>()((set, get) => {
       const ok = s.sim.sellTower(s.selectedUid);
       if (ok) {
         set({ selectedUid: null, selected: null });
+        s.sync(s.sim, true);
+      }
+      return ok;
+    },
+
+    upgradeTower: (uid) => {
+      const s = get();
+      if (!s.sim) return false;
+      const ok = s.sim.upgradeTower(uid);
+      if (ok) s.sync(s.sim, true);
+      return ok;
+    },
+
+    sellTower: (uid) => {
+      const s = get();
+      if (!s.sim) return false;
+      const ok = s.sim.sellTower(uid);
+      if (ok) {
+        if (s.selectedUid === uid) set({ selectedUid: null, selected: null });
         s.sync(s.sim, true);
       }
       return ok;
