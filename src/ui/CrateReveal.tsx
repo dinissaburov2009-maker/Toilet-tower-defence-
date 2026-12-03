@@ -1,21 +1,12 @@
 import { useEffect, useState } from 'react';
 import { UNITS } from '../core/data/units';
 import type { Rarity } from '../core/types';
-import { sound } from '../audio/SoundEngine';
 import type { SummonResult } from '../store/metaStore';
-import { RARITY_NAMES, fmtNum, uiClick } from './common';
+import { RARITY_NAMES, RARITY_RANK, fmtNum, revealSound, uiClick } from './common';
 import { UnitIcon } from './Portrait';
 import './units.css';
 
 /** Открытие ящиков из Shop: карточки переворачиваются по очереди (тап — пропустить). */
-
-const RARITY_RANK: Record<Rarity, number> = { basic: 0, rare: 1, epic: 2, mythic: 3, godly: 4 };
-
-function revealSound(r: Rarity): void {
-  if (r === 'godly') sound.play('godly');
-  else if (r === 'mythic' || r === 'epic') sound.play('rare');
-  else sound.play('ui');
-}
 
 interface Props {
   results: SummonResult[];

@@ -1,24 +1,30 @@
-/** Ранг игрока для HUD: настоящий XP из metaStore v2 (таблица рангов — core/data/ranks.ts). */
-import { RANKS, rankIndexFor } from '../core/data/ranks';
+/** Ранг игрока для HUD: считается по stats.totalDamage (таблица рангов и пороги — core/data/ranks.ts). */
+import { RANKS, rankProgress } from '../core/data/ranks';
 
 export { RANKS };
 export type { RankDef } from '../core/data/ranks';
 
 export interface RankView {
+  /** Название текущего ранга; «Без ранга», пока не пройден порог Starter. */
   name: string;
   next: string | null;
   /** 0..100 */
   percent: number;
-  xp: number;
-  /** XP до следующего ранга (0 на максимальном). */
+  totalDamage: number;
+  /** Урона до следующего ранга (0 на максимальном). */
   toNext: number;
+  /** Индекс текущего ранга (-1 = ранга ещё нет). */
   index: number;
 }
 
-export function computeRank(xp: number): RankView {
-  const index = rankIndexFor(xp);
-  const cur = RANKS[index];
-  const nxt = RANKS[index + 1] ?? null;
-  const percent = nxt ? Math.min(99, Math.floor(((xp - cur.from) / (nxt.from - cur.from)) * 100)) : 100;
-  return { name: cur.name, next: nxt ? nxt.name : null, percent, xp, toNext: nxt ? Math.max(0, nxt.from - xp) : 0, index };
+export function computeRank(totalDamage: number): RankView {
+  const p = rankProgress(totalDamage);
+  return {
+    name: p.current ? p.current.name : 'Без ранга',
+    next: p.next ? p.next.name : null,
+    percent: Math.max(0, Math.min(100, p.percent)),
+    totalDamage,
+    toNext: p.next ? Math.max(0, p.next.from - totalDamage) : 0,
+    index: p.index,
+  };
 }

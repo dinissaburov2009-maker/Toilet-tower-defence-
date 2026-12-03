@@ -1,23 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import { LOADOUT_SLOTS, MAX_LEVEL, UNITS, UNIT_IDS } from '../core/data/units';
-import type { LevelStats, Rarity, UnitDef, UnitId } from '../core/types';
+import type { LevelStats, UnitDef, UnitId } from '../core/types';
 import { sound } from '../audio/SoundEngine';
 import { BOOSTERS, BOOSTER_KINDS, BOOSTER_MINUTES, sellPrice, sellableOf, useMetaStore } from '../store/metaStore';
-import { Modal, RARITIES, RARITY_NAMES, dec, fmtNum, uiClick } from './common';
+import { Modal, RARITIES, RARITY_NAMES, RARITY_RANK, dec, fmtNum, uiClick } from './common';
 import { UnitIcon } from './Portrait';
 import './units.css';
 
 /**
  * Your Units! — коллекция юнитов (вкладка Units) и предметы (вкладка Items).
  * Карточка статов «X -> Y» (Lvl 1 -> Lvl 5), Equip/Unequip, режим Sell Units, Unequip All, Search.
- * Экземпляров-дубликатов в профиле пока нет (дубликат при призыве сразу конвертируется в монеты),
- * поэтому продаётся юнит целиком (кроме стартовых и экипированных).
+ * Коллекция хранится экземплярами (instances): x2, x3 на карточке — число копий юнита. Продаются все лишние копии
+ * выбранного юнита, одна копия экипированных и стартовых остаётся.
  * Items: бустеры 2x Coins / 2x Luck из запаса (куплены в Shop или получены за квесты), активация на 15 минут.
  */
 
 type Tab = 'units' | 'items';
-
-const RARITY_RANK: Record<Rarity, number> = { basic: 0, rare: 1, epic: 2, mythic: 3, godly: 4 };
 
 function typeName(u: UnitDef): string {
   const last = u.levels[u.levels.length - 1];
@@ -67,7 +65,11 @@ interface Props {
 export function YourUnitsModal({ onClose, onOpenSummon }: Props) {
   const owned = useMetaStore((s) => s.owned);
   const copies = useMetaStore((s) => s.copies);
-  const loadout = useMetaStore((s) => s.loadout);
+  const loadoutUids = useMetaStore((s) => s.loadout);
+  const instances = useMetaStore((s) => s.instances);
+  const loadoutUnitIds = useMetaStore((s) => s.loadoutUnitIds);
+  /** unitId экипированных экземпляров по слотам (в сторе колода хранит uid экземпляров). */
+  const loadout = useMemo(() => loadoutUnitIds(), [loadoutUnitIds, loadoutUids, instances]);
   const coins = useMetaStore((s) => s.coins);
   const toggleLoadout = useMetaStore((s) => s.toggleLoadout);
   const clearLoadout = useMetaStore((s) => s.clearLoadout);

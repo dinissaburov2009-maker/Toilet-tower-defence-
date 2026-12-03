@@ -3,24 +3,17 @@ import { PITY_GODLY, PITY_MYTHIC, UNITS, unitsByRarity } from '../core/data/unit
 import type { Rarity } from '../core/types';
 import { sound } from '../audio/SoundEngine';
 import { AUTO_SELL_RARITIES, CRATES, DUPLICATE_COINS, effectiveChance, useMetaStore, type CrateKind, type SummonResult } from '../store/metaStore';
-import { Modal, RARITIES, RARITY_NAMES, fmtNum, uiClick } from './common';
+import { Modal, RARITIES, RARITY_NAMES, RARITY_RANK, dec, fmtNum, revealSound, uiClick } from './common';
 import { UnitIcon } from './Portrait';
 import './units.css';
 
 /**
  * Summon!: три зоны (шансы / ящики и покупка / Auto Sell), результат с 3D-портретами.
- * Basic Crate — 100 Coins, обычные шансы; Mythic Crate — 100 Gems, повышенный шанс Epic+.
- * Summon 10 — со скидкой 10%. Дубликаты автоматически продаются в монеты (таблица в зоне Auto Sell).
+ * Basic Crate — 100 Coins (x10 = 900), Mythic Crate — 900 Coins (x10 = 8100), шансы из CRATES.
+ * Summon 10 — со скидкой 10%. Auto Sell: 5 переключателей (Basic, Uncommon, Rare, Epic, Legendary).
  */
 
-const RARITY_RANK: Record<Rarity, number> = { basic: 0, rare: 1, epic: 2, mythic: 3, godly: 4 };
 const CRATE_ORDER: CrateKind[] = ['basic', 'mythic'];
-
-function revealSound(r: Rarity): void {
-  if (r === 'godly') sound.play('godly');
-  else if (r === 'mythic' || r === 'epic') sound.play('rare');
-  else sound.play('ui');
-}
 
 function bestRarity(list: SummonResult[]): Rarity {
   let best: Rarity = 'basic';
@@ -54,7 +47,7 @@ export function SummonModal({ onClose, onOpenIndex }: Props) {
   const pity = useMetaStore((s) => s.pity);
   const summon = useMetaStore((s) => s.summon);
   const luckUntil = useMetaStore((s) => s.boostUntil.luck);
-  const xp = useMetaStore((s) => s.xp);
+  const totalDamage = useMetaStore((s) => s.stats.totalDamage);
   const autoSell = useMetaStore((s) => s.autoSell);
   const setAutoSell = useMetaStore((s) => s.setAutoSell);
 
@@ -159,7 +152,7 @@ export function SummonModal({ onClose, onOpenIndex }: Props) {
   // ───────── основное окно ─────────
   const def = CRATES[crate];
   const luckOn = luckUntil > Date.now();
-  const rates = effectiveChance(def.chance, luckOn, xp);
+  const rates = effectiveChance(def.chance, luckOn, totalDamage);
   const mythicLeft = Math.max(1, PITY_MYTHIC - pity.mythic);
   const godlyLeft = Math.max(1, PITY_GODLY - pity.godly);
 
@@ -181,10 +174,10 @@ export function SummonModal({ onClose, onOpenIndex }: Props) {
           {/* зона 1: шансы */}
           <div className="sc-zone">
             <div className="lh-sec">Шансы — {def.name}{luckOn ? ' (2x Luck)' : ''}</div>
-            {RARITIES.map((r) => (
+            {RARITIES.filter((r) => rates[r] > 0).map((r) => (
               <div key={r} className={`sc-rate r-${r}`} title={unitsByRarity(r).map((id) => UNITS[id].name).join(', ')}>
                 <b>{RARITY_NAMES[r]}</b>
-                <span>{Math.round(rates[r] * 10) / 10}%</span>
+                <span>{dec(rates[r])}%</span>
               </div>
             ))}
             <div className="sc-pity">
@@ -240,7 +233,7 @@ export function SummonModal({ onClose, onOpenIndex }: Props) {
           {/* зона 3: Auto Sell */}
           <div className="sc-zone">
             <div className="lh-sec">Auto Sell</div>
-            <div className="sc-note">Лишние копии выбранных редкостей продаются сразу при призыве. Mythic и Godly копии всегда сохраняются.</div>
+            <div className="sc-note">Копии выбранных редкостей продаются сразу при призыве. Mythic, Godly и Exclusive всегда сохраняются.</div>
             {AUTO_SELL_RARITIES.map((r) => (
               <div key={r} className="sc-auto-row">
                 {RARITY_NAMES[r]}

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { QUESTS, isQuestDone, questValue, type QuestDef, type QuestInput } from '../core/data/quests';
+import { QUESTS, isQuestDone, questValue, type QuestDef } from '../core/data/quests';
 import { sound } from '../audio/SoundEngine';
 import { BOOSTERS, useMetaStore } from '../store/metaStore';
 import { Modal, fmtNum, uiClick } from './common';
@@ -17,16 +17,11 @@ export function useClaimableQuests(): number {
   const bestEndless = useMetaStore((s) => s.bestEndless);
   const owned = useMetaStore((s) => s.owned);
   const claimed = useMetaStore((s) => s.questsClaimed);
+  const questInput = useMetaStore((s) => s.questInput);
   return useMemo(() => {
-    const input = buildInput(stats.kills, stats.wavesCleared, stats.wins, stats.summons, bestEndless, owned.length);
+    const input = questInput();
     return QUESTS.filter((q) => !claimed[q.id] && isQuestDone(q, input)).length;
-  }, [stats, bestEndless, owned.length, claimed]);
-}
-
-function buildInput(kills: number, waves: number, wins: number, summons: number, bestEndless: Partial<Record<string, number>>, units: number): QuestInput {
-  let endless = 0;
-  for (const k of Object.keys(bestEndless)) endless = Math.max(endless, bestEndless[k] ?? 0);
-  return { kills, waves, wins, summons, endless, units };
+  }, [questInput, stats, bestEndless, owned.length, claimed]);
 }
 
 function rewardChips(q: QuestDef): string[] {
@@ -49,9 +44,11 @@ export function QuestsModal({ onClose }: Props) {
   const owned = useMetaStore((s) => s.owned);
   const claimed = useMetaStore((s) => s.questsClaimed);
   const claimQuest = useMetaStore((s) => s.claimQuest);
+  const questInput = useMetaStore((s) => s.questInput);
   const [msg, setMsg] = useState('');
 
-  const input = buildInput(stats.kills, stats.wavesCleared, stats.wins, stats.summons, bestEndless, owned.length);
+  // stats / bestEndless / owned подписывают окно на изменения; сам снимок считает стор.
+  const input = useMemo(() => questInput(), [questInput, stats, bestEndless, owned.length]);
 
   // сначала готовые к получению, затем в процессе (ближе к цели — выше), забранные — внизу
   const sorted = [...QUESTS].sort((a, b) => {

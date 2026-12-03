@@ -21,7 +21,7 @@ import './units.css';
 
 /**
  * Exclusive Shop!: вкладки Crates / Boosters / Daily & Codes.
- *  - Titan Crate (Mythic/Godly) и Spider Crate (в основном Epic) — только за Gems, Buy 1 / 3 / 10;
+ *  - Injured Titan Crate (600 / 1800 / 6000 Gems) и Exclusive Spider Crate (100 / 300 / 1000 Gems) — только за Gems, Buy 1 / 3 / 10;
  *  - бустеры 2x Coins / 2x Luck — за монеты или гемы (активация — Your Units! -> Items);
  *  - ежедневная награда и промокоды (PEAK2026, TITAN, SKIBIDI).
  */
@@ -224,7 +224,6 @@ export function ShopModal({ onClose }: Props) {
                 {COUNTS.map((n) => (
                   <button key={n} type="button" className={`cx-btn ${n === 10 ? 'yellow' : 'green'}`} disabled={gems < crateCost(def, n)} onClick={() => buyCrate(crate, n)}>
                     Buy {n}
-                    {n === 3 ? ' (5% OFF)' : n === 10 ? ' (10% OFF)' : ''}
                     <small>
                       <Gem amount={crateCost(def, n)} />
                     </small>

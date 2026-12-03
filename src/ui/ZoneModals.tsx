@@ -9,14 +9,14 @@ import { Modal, fmtNum, uiClick } from './common';
 
 /**
  * Окна и HUD, которые открываются при входе игрока в светящиеся зоны 3D-лобби:
- *  - MatchModal   — платформы карт (Neon City / Cameraman HQ) и Endless (Skull): выбор сложности,
+ *  - MatchModal   — платформы карт (Toilet City / Cameraman HQ) и Endless (Skull): выбор сложности,
  *                   3-секундный отсчёт (можно отменить) и старт матча;
  *  - TradingModal — заглушка «появится в онлайн-обновлении»;
  *  - AfkHud       — мини-режим AFK World: таймер и награда каждые AFK_TICK_SEC секунд.
  */
 
-const MAP_ICON: Record<MapId, string> = { neon_city: '🌃', reactor_hq: '🏭' };
-const MAP_DIFFS: Difficulty[] = ['easy', 'normal', 'nightmare', 'endless'];
+const MAP_ICON: Record<MapId, string> = { toilet_city: '🚽', cameraman_hq: '📷' };
+const MAP_DIFFS: Difficulty[] = ['easy', 'normal', 'hard', 'insane', 'nightmare', 'endless'];
 
 /** Награда AFK-режима за один тик. */
 export const AFK_TICK_SEC = 15;
@@ -40,7 +40,7 @@ export function MatchModal({ mapId, endlessOnly = false, canPlay = true, onClose
   const isMapUnlocked = useMetaStore((s) => s.isMapUnlocked);
   const startMatch = useMatchStore((s) => s.startMatch);
 
-  const [map, setMap] = useState<MapId>(mapId ?? 'neon_city');
+  const [map, setMap] = useState<MapId>(mapId ?? 'toilet_city');
   const [pending, setPending] = useState<Difficulty | null>(null);
   const [count, setCount] = useState(3);
   const [msg, setMsg] = useState('');
