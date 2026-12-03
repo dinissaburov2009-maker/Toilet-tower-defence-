@@ -38,13 +38,13 @@ export interface QuestInput {
 }
 
 export const QUESTS: QuestDef[] = [
-  { id: 'daily_kills', title: 'Убей 500 туалетов', period: 'daily', stat: 'kills', target: 500, reward: { gems: 5 } },
-  { id: 'daily_waves', title: 'Пройди 100 волн', period: 'daily', stat: 'waves', target: 100, reward: { gems: 5 } },
-  { id: 'daily_wins', title: 'Выиграй 3 матча', period: 'daily', stat: 'wins', target: 3, reward: { gems: 5 } },
-  { id: 'weekly_kills', title: 'Убей 5000 туалетов', period: 'weekly', stat: 'kills', target: 5000, reward: { gems: 20 } },
-  { id: 'weekly_waves', title: 'Пройди 500 волн', period: 'weekly', stat: 'waves', target: 500, reward: { gems: 20 } },
-  { id: 'weekly_insane_wins', title: 'Выиграй матч на Insane или Nightmare', period: 'weekly', stat: 'insaneWins', target: 1, reward: { gems: 20 } },
-  { id: 'weekly_placed', title: 'Установи 125 юнитов', period: 'weekly', stat: 'placed', target: 125, reward: { gems: 20 } },
+  { id: 'daily_kills', title: 'Kill 500 Toilets', period: 'daily', stat: 'kills', target: 500, reward: { gems: 5 } },
+  { id: 'daily_placed', title: 'Place 25 Units', period: 'daily', stat: 'placed', target: 25, reward: { gems: 5 } },
+  { id: 'daily_waves', title: 'Beat 100 Waves', period: 'daily', stat: 'waves', target: 100, reward: { gems: 5 } },
+  { id: 'weekly_kills', title: 'Kill 5000 Toilets', period: 'weekly', stat: 'kills', target: 5000, reward: { gems: 20 } },
+  { id: 'weekly_waves', title: 'Beat 500 Waves', period: 'weekly', stat: 'waves', target: 500, reward: { gems: 20 } },
+  { id: 'weekly_insane_wins', title: 'Beat Insane Mode', period: 'weekly', stat: 'insaneWins', target: 1, reward: { gems: 20 } },
+  { id: 'weekly_placed', title: 'Place 125 Units', period: 'weekly', stat: 'placed', target: 125, reward: { gems: 20 } },
 ];
 
 export const questValue = (stat: QuestStat, input: QuestInput): number => {
