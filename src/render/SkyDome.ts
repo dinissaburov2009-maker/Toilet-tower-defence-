@@ -23,7 +23,7 @@ interface SkyColors {
 }
 
 const SKY_PRESETS: Record<SkyPreset, SkyColors> = {
-  day: { zenith: 0x1678e8, mid: 0x4db5ff, horizon: 0xcbeeff, sun: 0xfffbe0, sunGlow: 0xffe9a8, cloud: 0xffffff },
+  day: { zenith: 0x106ce0, mid: 0x45aaff, horizon: 0x9ed8ff, sun: 0xfffce8, sunGlow: 0xffe49e, cloud: 0xffffff },
   dusk: { zenith: 0x2a2a78, mid: 0xc4607a, horizon: 0xffb27a, sun: 0xfff0c0, sunGlow: 0xff9a5a, cloud: 0xffd6c0 },
   neon: { zenith: 0x070320, mid: 0x1a0b4d, horizon: 0x5b2bb0, sun: 0xb9a8ff, sunGlow: 0x7a4dff, cloud: 0x6a4fd0 },
 };

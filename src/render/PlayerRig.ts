@@ -8,9 +8,11 @@ import { GeoBatch, disposeGeometries, glowMat, stdMat } from './GeoBatch';
  * со своим слитым мешем (GeoBatch): 6 частей, ~8 draw call'ов на весь аватар.
  *
  * Анимации (процедурные, Zero-GC): Idle, Walk/Run, Jump/Fall.
- * Рост аватара ≈ 2.4 единицы мира (общий масштаб риг-группы RIG_SCALE = 1.2).
- * Этап 2 (1:1): общий рост НЕ менялся (камера и мир подгоняются под него), конечности тоньше,
- * ноги длиннее, голова меньше — силуэт ближе к R15.
+ *
+ * Масштаб 1:1 (эталон H = 2.40): RIG_SCALE = 1.0, геометрия посчитана в мировых единицах.
+ *   подошвы:       y = 0.00  (HIP_Y 0.96 - 0.96)
+ *   верх кепки:    y = 2.40  (0.96 + 0.75 + 0.65 * 1.06)
+ * Силуэт стройный (R15): торс 0.72 × 0.72 × 0.38, руки 0.16, ноги 0.22.
  */
 
 const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
@@ -26,11 +28,13 @@ const SHOE = 0x0f0f14;
 const HAIR = 0x3a2412;
 const PACK = 0x23232b;
 
-/** Общий масштаб модели: более крупный и плотный Roblox R15-силуэт. */
-const RIG_SCALE = 1.2;
+/** Общий масштаб модели: геометрия уже в мировых единицах (H = 2.40). */
+const RIG_SCALE = 1.0;
 
-const HIP_Y = 0.89; // ноги длиннее (R15), общий рост прежний
-const SHOULDER_Y = 0.62; // относительно body-группы
+const HIP_Y = 0.96; // высота бёдер над землёй (низ подошв = HIP_Y - 0.96 = 0)
+const SHOULDER_Y = 0.64; // относительно body-группы
+const HEAD_Y = 0.75; // основание головы относительно body-группы
+const HEAD_SCALE = 1.06; // выразительная голова Roblox относительно торса
 
 export class PlayerRig {
   readonly root = new THREE.Group();
@@ -65,12 +69,12 @@ export class PlayerRig {
 
     this.legL.position.set(-0.125, HIP_Y, 0);
     this.legR.position.set(0.125, HIP_Y, 0);
-    // тонкие руки у края торса, голова меньше (scale.y торса анимируется в update — трогаем только X)
-    this.armL.position.set(-0.48, SHOULDER_Y, 0);
-    this.armR.position.set(0.48, SHOULDER_Y, 0);
-    this.head.position.set(0, 0.7, 0);
+    // стройные руки у края торса (scale.y торса анимируется в update — трогаем только X)
+    this.armL.position.set(-0.46, SHOULDER_Y, 0);
+    this.armR.position.set(0.46, SHOULDER_Y, 0);
+    this.head.position.set(0, HEAD_Y, 0);
     this.torso.scale.x = 1.0;
-    this.head.scale.setScalar(0.95);
+    this.head.scale.setScalar(HEAD_SCALE);
 
     this.buildTorso();
     this.buildHead();
@@ -94,26 +98,27 @@ export class PlayerRig {
     const white = stdMat(WHITE, 0.05, 0.6);
     const pants = stdMat(PANTS, 0.05, 0.7);
     const pack = stdMat(PACK, 0.15, 0.6);
-    // торс (центр на 0.35 над hip-линией)
-    b.add(box(0.78, 0.7, 0.4), jacket, 0, 0.33, 0);
+    // куртка (центр на 0.34 над hip-линией: от -0.02 до 0.70)
+    b.add(box(0.72, 0.72, 0.38), jacket, 0, 0.34, 0);
     // пояс/низ куртки
-    b.add(box(0.8, 0.12, 0.42), dark, 0, 0.02, 0);
-    b.add(box(0.7, 0.14, 0.36), pants, 0, -0.08, 0);
+    b.add(box(0.74, 0.12, 0.4), dark, 0, 0.02, 0);
+    b.add(box(0.66, 0.14, 0.34), pants, 0, -0.08, 0);
     // чёрно-белые полосы на груди
-    b.add(box(0.8, 0.09, 0.42), dark, 0, 0.38, 0);
-    b.add(box(0.8, 0.045, 0.43), white, 0, 0.28, 0);
+    b.add(box(0.74, 0.09, 0.4), dark, 0, 0.38, 0);
+    b.add(box(0.74, 0.045, 0.41), white, 0, 0.28, 0);
     // воротник/капюшон
-    b.add(box(0.5, 0.12, 0.44), dark, 0, 0.66, -0.02);
+    b.add(box(0.46, 0.12, 0.42), dark, 0, 0.67, -0.02);
     // молния
-    b.add(box(0.04, 0.52, 0.42), white, 0, 0.3, 0.005);
-    // рюкзак
-    b.add(box(0.5, 0.56, 0.2), pack, 0, 0.34, -0.3);
-    b.add(box(0.5, 0.1, 0.22), dark, 0, 0.5, -0.3);
-    b.add(box(0.06, 0.4, 0.02), glowMat(0x00f0ff, 2.2), -0.14, 0.3, -0.41);
-    b.add(box(0.06, 0.4, 0.02), glowMat(0x00f0ff, 2.2), 0.14, 0.3, -0.41);
+    b.add(box(0.04, 0.52, 0.4), white, 0, 0.3, 0.005);
+    // компактный рюкзак
+    b.add(box(0.42, 0.48, 0.16), pack, 0, 0.34, -0.27);
+    b.add(box(0.42, 0.1, 0.18), dark, 0, 0.5, -0.27);
+    // тонкие неоновые полоски на рюкзаке (без пересвета)
+    b.add(box(0.045, 0.36, 0.02), glowMat(0x00f0ff, 1.4), -0.12, 0.3, -0.36);
+    b.add(box(0.045, 0.36, 0.02), glowMat(0x00f0ff, 1.4), 0.12, 0.3, -0.36);
     // лямки
-    b.add(box(0.1, 0.5, 0.44), dark, -0.24, 0.36, 0);
-    b.add(box(0.1, 0.5, 0.44), dark, 0.24, 0.36, 0);
+    b.add(box(0.09, 0.5, 0.42), dark, -0.22, 0.36, 0);
+    b.add(box(0.09, 0.5, 0.42), dark, 0.22, 0.36, 0);
     this.flush(b, this.torso);
   }
 
@@ -123,7 +128,7 @@ export class PlayerRig {
     const hair = stdMat(HAIR, 0, 0.8);
     const cap = stdMat(JACKET, 0.05, 0.5);
     const capDark = stdMat(JACKET_DARK, 0.1, 0.6);
-    // голова
+    // голова (0..0.5)
     b.add(box(0.5, 0.5, 0.5), skin, 0, 0.25, 0);
     // уши
     b.add(box(0.06, 0.12, 0.1), skin, -0.28, 0.24, 0);
@@ -132,19 +137,19 @@ export class PlayerRig {
     b.add(box(0.54, 0.22, 0.2), hair, 0, 0.3, -0.18);
     b.add(box(0.06, 0.2, 0.3), hair, -0.27, 0.34, -0.05);
     b.add(box(0.06, 0.2, 0.3), hair, 0.27, 0.34, -0.05);
-    // кепка: купол + козырёк
-    b.add(box(0.56, 0.16, 0.56), cap, 0, 0.55, -0.01);
+    // кепка: купол (0.49..0.65) + околыш + козырёк; верх кепки строго на 0.65
+    b.add(box(0.56, 0.16, 0.56), cap, 0, 0.57, -0.01);
     b.add(box(0.58, 0.05, 0.58), capDark, 0, 0.47, -0.01);
     b.add(box(0.5, 0.04, 0.3), capDark, 0, 0.47, 0.4);
-    b.add(box(0.12, 0.05, 0.12), white(), 0, 0.64, 0.12);
+    b.add(box(0.12, 0.04, 0.12), white(), 0, 0.63, 0.12);
     // нос и брови
     b.add(box(0.08, 0.08, 0.06), stdMat(0xf0b088, 0, 0.7), 0, 0.2, 0.28);
     b.add(box(0.14, 0.03, 0.04), hair, -0.11, 0.37, 0.26);
     b.add(box(0.14, 0.03, 0.04), hair, 0.11, 0.37, 0.26);
     // улыбка
     b.add(box(0.2, 0.03, 0.03), stdMat(0x5a2a1a, 0, 0.8), 0, 0.09, 0.26);
-    // неоновые очки (светятся в блуме)
-    const neon = glowMat(0x00f0ff, 2.6);
+    // неоновые очки (светятся в блуме, но без пересвета)
+    const neon = glowMat(0x00f0ff, 1.6);
     b.add(box(0.19, 0.12, 0.05), neon, -0.12, 0.27, 0.27);
     b.add(box(0.19, 0.12, 0.05), neon, 0.12, 0.27, 0.27);
     b.add(box(0.06, 0.04, 0.05), capDark, 0, 0.29, 0.27);
@@ -158,13 +163,13 @@ export class PlayerRig {
     const dark = stdMat(JACKET_DARK, 0.1, 0.6);
     const skin = stdMat(SKIN, 0, 0.7);
     // плечо у точки вращения, рука вниз по -Y
-    b.add(box(0.17, 0.5, 0.19), sleeve, 0, -0.22, 0);
-    b.add(box(0.19, 0.07, 0.21), dark, 0, -0.44, 0);
-    b.add(box(0.15, 0.17, 0.17), skin, 0, -0.57, 0);
+    b.add(box(0.16, 0.48, 0.18), sleeve, 0, -0.22, 0);
+    b.add(box(0.18, 0.07, 0.2), dark, 0, -0.42, 0);
+    b.add(box(0.14, 0.16, 0.16), skin, 0, -0.55, 0);
     // шарнир плеча
-    b.add(cyl(0.095, 0.095, 0.19, 10), dark, 0, 0, 0, 0, 0, Math.PI / 2);
+    b.add(cyl(0.085, 0.085, 0.17, 10), dark, 0, 0, 0, 0, 0, Math.PI / 2);
     // белая полоса на рукаве
-    b.add(box(0.19, 0.04, 0.21), stdMat(WHITE, 0.05, 0.6), 0, -0.3, 0);
+    b.add(box(0.18, 0.04, 0.2), stdMat(WHITE, 0.05, 0.6), 0, -0.29, 0);
     this.flush(b, g);
   }
 
@@ -173,10 +178,11 @@ export class PlayerRig {
     const pants = stdMat(PANTS, 0.05, 0.7);
     const shoe = stdMat(SHOE, 0.1, 0.6);
     const sole = stdMat(WHITE, 0.05, 0.6);
-    b.add(box(0.22, 0.71, 0.24), pants, 0, -0.355, 0);
-    b.add(box(0.24, 0.18, 0.32), shoe, 0, -0.80, 0.04);
-    b.add(box(0.25, 0.05, 0.34), sole, 0, -0.87, 0.04);
-    b.add(box(0.23, 0.05, 0.25), stdMat(0x2b3452, 0.05, 0.7), 0, -0.57, 0);
+    // штанина 0..-0.78, ботинок -0.78..-0.94, подошва -0.92..-0.96 (низ = земля)
+    b.add(box(0.22, 0.78, 0.24), pants, 0, -0.39, 0);
+    b.add(box(0.24, 0.16, 0.33), shoe, 0, -0.86, 0.04);
+    b.add(box(0.25, 0.04, 0.35), sole, 0, -0.94, 0.04);
+    b.add(box(0.23, 0.05, 0.25), stdMat(0x2b3452, 0.05, 0.7), 0, -0.58, 0);
     this.flush(b, g);
   }
 
@@ -242,4 +248,4 @@ function white(): THREE.MeshStandardNodeMaterial {
 }
 
 export const PLAYER_HEIGHT = 2.4;
-export const PLAYER_RADIUS = 0.46;
+export const PLAYER_RADIUS = 0.44;

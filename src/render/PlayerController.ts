@@ -27,7 +27,7 @@ export interface ColliderBox {
   maxZ: number;
 }
 
-const RUN_SPEED = 8.5;
+const RUN_SPEED = 9.8;
 const GRAVITY = 34;
 const JUMP_V = 12.4;
 const MAX_FALL = 48;
@@ -75,14 +75,14 @@ export class PlayerController {
 
   // камера
   yaw = Math.PI;
-  pitch = 0.3;
-  distance = 6;
-  minDistance = 2.5;
-  maxDistance = 18;
-  minPitch = -0.55;
+  pitch = 0.22;
+  distance = 8.4;
+  minDistance = 3.0;
+  maxDistance = 20;
+  minPitch = -0.45;
   maxPitch = 1.25;
   /** Высота точки, на которую смотрит камера (грудь). */
-  chestHeight = 1.78;
+  chestHeight = 1.55;
 
   grounded = true;
 

@@ -30,7 +30,7 @@ const LIGHTING: Record<LightingPreset, LightingConfig> = {
     hemiIntensity: 1.25,
     sunColor: 0xfff1d6,
     sunIntensity: 2.3,
-    sunOffset: [22, 34, 14],
+    sunOffset: [28, 46, 20],
     exposure: 1.0,
     envIntensity: 0.75,
     sky: 'day',
@@ -147,12 +147,12 @@ export class Engine {
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(1024, 1024);
     const sc = this.sun.shadow.camera;
-    sc.left = -30;
-    sc.right = 30;
-    sc.top = 30;
-    sc.bottom = -30;
+    sc.left = -42;
+    sc.right = 42;
+    sc.top = 42;
+    sc.bottom = -42;
     sc.near = 1;
-    sc.far = 90;
+    sc.far = 120;
     this.sun.shadow.bias = -0.0004;
     this.scene.add(this.sun);
 
@@ -279,7 +279,7 @@ export class Engine {
     scenePass.setMRT(mrt({ output, emissive }));
     const colorTex = scenePass.getTextureNode('output');
     const glowTex = scenePass.getTextureNode('emissive');
-    const bloomNode = bloom(glowTex, 0.34, 0.22, 0.72);
+    const bloomNode = bloom(glowTex, 0.24, 0.20, 0.90);
 
     const p = new THREE.RenderPipeline(this.renderer);
     p.outputNode = colorTex.add(bloomNode);
