@@ -8,22 +8,7 @@ import type { MapId, Rarity } from '../core/types';
 
 /**
  * LobbyMapBuilder — 3D-площадь лобби в масштабе 1:1 с оригиналом (эталон роста H = 2.40).
- *
- * Сетка мира 176 × 176 (X ∈ [-88, 88], Z ∈ [-88, 88], bound 87.0):
- *  - центральная площадь X ∈ [-44, 62], Z ∈ [-24.5, 24.5] с двухступенчатой террасой,
- *    постаментом и золотой статуей Камерамена на унитазе (X = 8, Z = 0);
- *  - внутренние тротуары Z ∈ [±24.5, ±29.5] с бордюрами и оливковыми столбиками по пояс (1.05 ед.);
- *  - две широкие асфальтовые улицы STREET_W = 14.0 (5.83 H), центр Z = ±36.5;
- *  - на западе длинные пологие пандусы (X = -64..-80, подъём до 3.6) с отбойниками Jersey;
- *  - на востоке эстакада (X = 81..88) с двумя широкими туннелями и бетонным парапетом;
- *  - по периметру — панельно-кирпичные здания 4–5 этажей (FH = 5.2, окна 2.6 × 3.6, круглые чердачные окна,
- *    терракотовые и сланцевые крыши) + фахверковое здание на востоке площади;
- *  - на западе — тёмная сцена Summon с двумя колонками, живым табло и Top Wins Leaderboard;
- *  - порталы AFK World и Trading Plaza с массивными тёмными кольцами и прозрачными парящими подписями;
- *  - вдоль внешних тротуаров (Z = ±50.2) — 6 блоков по 4 кабинки-клумбы (7.2 × 7.2) с кустами,
- *    тонким неоновым кантом, прозрачными подписями 0/5 и огромными наклонёнными билбордами (16.5 × 9.0).
- *
- * Вся статика сливается через один вызов stat.build() в самом конце сборки (без невидимых коллайдеров).
+ * Структура и координаты зафиксированы; все статические меши добавляются до единственного stat.build().
  */
 
 export type ZoneKind = 'summon' | 'match' | 'afk' | 'trading' | 'soon';
@@ -32,21 +17,14 @@ export interface LobbyZone {
   id: string;
   kind: ZoneKind;
   title: string;
-  /** Центр круга и высота пола в нём. */
   x: number;
   y: number;
   z: number;
-  /** Радиус срабатывания. */
   r: number;
-  /** Для kind='match': карта кабинки (нет — игрок выбирает карту сам, Endless). */
   mapId?: MapId;
-  /** Для kind='match': кабинка Endless (сложность фиксирована). */
   endless?: boolean;
-  /** Для kind='afk': куда телепортировать при выходе из режима. */
   exit?: { x: number; z: number; heading: number };
-  /** Для kind='soon': название закрытой карты («Скоро»). */
   soonTitle?: string;
-  /** Зона — кабинка карты (подиум с рамкой и счётчиком игроков). */
   pod?: boolean;
 }
 
@@ -54,24 +32,16 @@ export interface BuiltLobby {
   root: THREE.Group;
   heightAt: (x: number, z: number) => number;
   colliders: ColliderBox[];
-  /** Точка появления игрока (x, z) и курс (рад., 0 = смотрит в +Z). */
   spawn: { x: number; z: number; heading: number };
-  /** Половина стороны квадратной границы мира: |x|, |z| <= bound. */
   bound: number;
-  /** Круги-триггеры (Summon, кабинки карт, AFK, Trading). */
   zones: LobbyZone[];
-  /** Подсветить кольцо активной зоны (null — снять). */
   setActiveZone(id: string | null): void;
-  /**
-   * Состояние кабинки карты: рамка (зелёная/красная), отсчёт и число игроков.
-   * zoneId = null — сбросить все кабинки в исходное состояние.
-   */
   setPodState(zoneId: string | null, countdown?: number, players?: number): void;
   update(dt: number, elapsed: number): void;
   dispose(): void;
 }
 
-// ───────────────────────── геометрия мира (H = 2.40) ─────────────────────────
+// ───────────────────────── фиксированная сетка мира (H = 2.40) ─────────────────────────
 
 const AREA_X = 176;
 const AREA_Z = 176;
@@ -115,10 +85,8 @@ const cyl = (rt: number, rb: number, h: number, seg = 16) => new THREE.CylinderG
 
 // ───────────────────────── процедурные текстуры ─────────────────────────
 
-/** 1 период плитки = 5.2 ед.; кирпич 2×1 клетки из 16 = 0.65 × 0.325 ед. (≈ 0.27 H). */
 const PAVE_K = 1 / 5.2;
 
-/** Брусчатка «ёлочкой»: спокойный серо-лавандовый тон с мягкими 1px швами (без жирной сетки). */
 function pavingTexture(hue: number, sat: number, light: number, repX: number, repY: number, seamLight = light - 7): THREE.CanvasTexture {
   const cv = document.createElement('canvas');
   cv.width = 256;
@@ -165,7 +133,6 @@ function pavingTexture(hue: number, sat: number, light: number, repX: number, re
   return tex;
 }
 
-/** Асфальт широкой улицы: средне-серо-синий матовый, парные тонкие краевые полосы и тонкий пунктир. */
 function asphaltTexture(repX: number): THREE.CanvasTexture {
   const cv = document.createElement('canvas');
   cv.width = 256;
@@ -317,7 +284,6 @@ function rarityColor(r: Rarity): string {
   return '#ffffff';
 }
 
-/** Прозрачная парящая подпись портала: только жирный текст с чёрной обводкой (без коробки/рамки). */
 function signTexture(label: string, color: string, sub?: string): THREE.CanvasTexture {
   return canvasTex(512, 160, (g, w, h) => {
     g.clearRect(0, 0, w, h);
@@ -600,33 +566,69 @@ function paintDesert(g: CanvasRenderingContext2D, w: number, h: number): void {
   g.setLineDash([16, 14]);
   g.stroke();
   g.setLineDash([]);
+  g.fillStyle = '#3f8f3a';
+  for (const [cx, cy] of [[110, 400], [900, 415]] as Array<[number, number]>) {
+    roundRect(g, cx - 9, cy - 56, 18, 56, 8);
+    g.fill();
+    roundRect(g, cx - 26, cy - 38, 12, 10, 4);
+    g.fill();
+    roundRect(g, cx - 26, cy - 50, 10, 18, 4);
+    g.fill();
+    roundRect(g, cx + 14, cy - 30, 12, 10, 4);
+    g.fill();
+    roundRect(g, cx + 16, cy - 44, 10, 18, 4);
+    g.fill();
+  }
 }
 
 function paintHq(g: CanvasRenderingContext2D, w: number, h: number): void {
   const sky = g.createLinearGradient(0, 0, 0, h);
   sky.addColorStop(0, '#2a0709');
-  sky.addColorStop(0.7, '#8a1c14');
+  sky.addColorStop(0.65, '#8a1c14');
   sky.addColorStop(1, '#c43a1c');
   g.fillStyle = sky;
   g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 6; i++) {
+    g.fillStyle = `rgba(255, 220, 200, ${0.06 + hash(i + 3) * 0.05})`;
+    g.beginPath();
+    g.arc(170 + i * 52, 230 - i * 16, 32 + i * 5, 0, Math.PI * 2);
+    g.fill();
+  }
   let x = 0;
   let i = 0;
   while (x < w) {
-    const bw = 90 + hash(i * 3 + 1) * 90;
-    const bh = 130 + hash(i * 7 + 2) * 150;
-    g.fillStyle = i % 2 === 0 ? '#1c0707' : '#2b0c0c';
-    g.fillRect(x, 400 - bh, bw, bh + 40);
-    g.fillStyle = '#ffcf4a';
-    for (let wy = 400 - bh + 16; wy < 380; wy += 30) {
-      for (let wx = x + 12; wx < x + bw - 18; wx += 26) {
-        if (hash(wx * 0.37 + wy * 0.11 + i) > 0.35) g.fillRect(wx, wy, 12, 14);
-      }
+    const bw = 110 + hash(i * 3 + 1) * 80;
+    const bh = 110 + hash(i * 7 + 2) * 110;
+    g.fillStyle = i % 2 === 0 ? '#1c0707' : '#2a0b0b';
+    g.fillRect(x, 396 - bh, bw, bh + 10);
+    if (i % 2 === 1) {
+      g.fillStyle = '#3b1010';
+      g.fillRect(x + bw * 0.65, 396 - bh - 70, 24, 75);
+      g.fillStyle = '#ff5a2a';
+      g.fillRect(x + bw * 0.65, 396 - bh - 70, 24, 9);
     }
-    x += bw + 8;
+    x += bw + 12;
     i++;
   }
   g.fillStyle = '#220808';
-  g.fillRect(0, 400, w, h - 400);
+  g.fillRect(0, 396, w, h - 396);
+  g.save();
+  g.beginPath();
+  g.rect(0, 388, w, 20);
+  g.clip();
+  g.fillStyle = '#e8c020';
+  g.fillRect(0, 388, w, 20);
+  g.fillStyle = '#18080a';
+  for (let k = -40; k < w + 40; k += 44) {
+    g.beginPath();
+    g.moveTo(k, 408);
+    g.lineTo(k + 22, 408);
+    g.lineTo(k + 44, 388);
+    g.lineTo(k + 22, 388);
+    g.closePath();
+    g.fill();
+  }
+  g.restore();
 }
 
 function paintLab(g: CanvasRenderingContext2D, w: number, h: number): void {
@@ -635,6 +637,20 @@ function paintLab(g: CanvasRenderingContext2D, w: number, h: number): void {
   bg.addColorStop(1, '#2c6f8f');
   g.fillStyle = bg;
   g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(184, 240, 255, 0.1)';
+  g.lineWidth = 2;
+  for (let k = 0; k <= w; k += 48) {
+    g.beginPath();
+    g.moveTo(k, 0);
+    g.lineTo(k, h);
+    g.stroke();
+  }
+  for (let k = 0; k <= h; k += 48) {
+    g.beginPath();
+    g.moveTo(0, k);
+    g.lineTo(w, k);
+    g.stroke();
+  }
   g.fillStyle = '#16384f';
   g.fillRect(0, 392, w, h - 392);
   for (const [cx, r] of [[190, 110], [520, 150], [850, 100]] as Array<[number, number]>) {
@@ -693,7 +709,6 @@ function closedBoardTexture(kind: ClosedKind, title: string, accent: string): TH
 
 const POD_MAX_PLAYERS = 5;
 
-/** Прозрачная парящая подпись над кабинкой: только жирный текст с чёрной обводкой (без тёмной коробки). */
 function drawPodLabel(g: CanvasRenderingContext2D, w: number, h: number, title: string, endless: boolean, cd: number, players: number): void {
   g.clearRect(0, 0, w, h);
   const nameColor = endless ? '#ff4a5e' : '#ffffff';
@@ -707,7 +722,6 @@ function drawPodLabel(g: CanvasRenderingContext2D, w: number, h: number, title: 
   }
 }
 
-/** Тёплый матовый кирпич с мягкими швами (без резкого белого раствора). */
 function brickTexture(hue: number, sat: number, light: number): THREE.CanvasTexture {
   const tex = canvasTex(256, 256, (g, w, h) => {
     g.fillStyle = `hsl(${hue}, ${Math.max(8, sat - 18)}%, ${light + 11}%)`;
@@ -752,7 +766,6 @@ function roofTexture(hue: number, sat: number, light: number): THREE.CanvasTextu
   return tex;
 }
 
-/** Тёплый деревянный ящик без избыточного контраста. */
 function crateTexture(): THREE.CanvasTexture {
   return canvasTex(256, 256, (g, w, h) => {
     const planks = 6;
@@ -940,7 +953,8 @@ export function buildLobby(): BuiltLobby {
   const curb = stdMat(0xbec2d2, 0.04, 0.88);
   const wood = stdMat(0xa8703b, 0, 0.84);
   const stone = stdMat(0xb6b2c9, 0.04, 0.8);
-  const gold = stdMat(0xffbe24, 0.72, 0.25);
+  // тёплое насыщенное золото (без белого пересвета от IBL неба)
+  const gold = stdMat(0xe59c14, 0.32, 0.44);
   const pole = stdMat(0x282c3a, 0.5, 0.5);
   const concrete = stdMat(0xa2a7ba, 0.04, 0.9);
   const wallConcrete = stdMat(0x8a8fa4, 0.04, 0.92);
@@ -980,8 +994,7 @@ export function buildLobby(): BuiltLobby {
   plaza.receiveShadow = true;
   root.add(plaza);
 
-  // две широкие асфальтовые улицы (STREET_W = 14.0)
-  const streetLen = HALF_X - RAMP_X0; // 152
+  const streetLen = HALF_X - RAMP_X0;
   const asphaltMat = texMat(asphaltTexture(streetLen / 18), 0.9);
   for (const sz of [-1, 1]) {
     const street = new THREE.Mesh(new THREE.PlaneGeometry(streetLen, STREET_W), asphaltMat);
@@ -991,7 +1004,6 @@ export function buildLobby(): BuiltLobby {
     root.add(street);
   }
 
-  // внешний газон за пределами площади
   const lawnMat = texMat(grassTexture('#479f42', 14), 1);
   const lawn = new THREE.Mesh(new THREE.PlaneGeometry(520, 520), lawnMat);
   lawn.rotation.x = -Math.PI / 2;
@@ -999,22 +1011,18 @@ export function buildLobby(): BuiltLobby {
   lawn.receiveShadow = true;
   root.add(lawn);
 
-  // бордюр по краю площади
   const perT = 1.0;
   stat.add(box(AREA_X + perT * 2, 0.45, perT), curb, 0, 0.225, -HALF_Z - perT / 2);
   stat.add(box(AREA_X + perT * 2, 0.45, perT), curb, 0, 0.225, HALF_Z + perT / 2);
   stat.add(box(perT, 0.45, AREA_Z), curb, -HALF_X - perT / 2, 0.225, 0);
   stat.add(box(perT, 0.45, AREA_Z), curb, HALF_X + perT / 2, 0.225, 0);
 
-  // внешние тротуары (Z ∈ [±43.5, ±62.0]) — высота 0.22, без шага
   tblock(-HALF_X, WALL_X0, STREET_OUT, 62.0, 0, 0.22, walkMat, PAVE_K);
   tblock(-HALF_X, WALL_X0, -62.0, -STREET_OUT, 0, 0.22, walkMat, PAVE_K);
 
-  // внутренние тротуары между площадью и улицами (Z ∈ [±24.5, ±29.5])
   tblock(-67, WALL_X0, PLAZA_Z, STREET_IN, 0, 0.22, walkMat, PAVE_K);
   tblock(-67, WALL_X0, -STREET_IN, -PLAZA_Z, 0, 0.22, walkMat, PAVE_K);
 
-  // светлые бордюры вдоль обеих сторон каждой дороги (до 0.34)
   const CURB_W = 0.85;
   const CURB_TOP = 0.34;
   block(RAMP_X0, WALL_X0, STREET_IN - CURB_W, STREET_IN, 0.22, CURB_TOP, curb, false);
@@ -1022,7 +1030,6 @@ export function buildLobby(): BuiltLobby {
   block(RAMP_X0, WALL_X0, STREET_OUT, STREET_OUT + CURB_W, 0.22, CURB_TOP, curb, false);
   block(RAMP_X0, WALL_X0, -STREET_OUT - CURB_W, -STREET_OUT, 0.22, CURB_TOP, curb, false);
 
-  // ───── бетонные отбойники (Jersey barriers) ─────
   const jerseyBarrier = (x: number, z: number, ry = 0): void => {
     const len = 3.8;
     stat.add(box(1.0, 0.45, len), concrete, x, 0.225, z, 0, ry, 0);
@@ -1034,7 +1041,7 @@ export function buildLobby(): BuiltLobby {
     addCollider(x, z, bw, bd, 0, 1.15);
   };
 
-  // ───── оливковые столбики вдоль внутренних бордюров (высота 1.05 — по пояс игроку!) ─────
+  // оливковые столбики по пояс (1.05 ед.)
   const bollardXs: number[] = [];
   for (let x = -60; x <= 75; x += 4.5) bollardXs.push(x);
   const bollardZ = 28.0;
@@ -1074,7 +1081,6 @@ export function buildLobby(): BuiltLobby {
     addCollider(x, z, w, d, y0, y0 + h);
   };
 
-  // зелёные мусорные контейнеры (4.4 × 2.2 × 2.5)
   const binMat = stdMat(0x229e3b, 0.15, 0.65);
   const binRib = stdMat(0x187d2e, 0.15, 0.72);
   const binLid = stdMat(0x16241b, 0.28, 0.6);
@@ -1084,14 +1090,14 @@ export function buildLobby(): BuiltLobby {
     for (let k = -3; k <= 3; k++) stat.add(box(0.14, 2.0, 2.28), binRib, x + k * 0.62, y0 + 1.15, z);
   };
 
-  // ───── ёлки (стройные, натуральные, ТОЛЬКО в клумбах и дальних переулках) ─────
+  // ───── ёлки ─────
   const treeSpots: Array<[number, number, number, number]> = [];
   const addTree = (x: number, z: number, hScale: number, y0: number, collide = true): void => {
     treeSpots.push([x, z, hScale, y0]);
     if (collide) addCollider(x, z, 0.7 * hScale, 0.7 * hScale, y0, y0 + 5.2 * hScale);
   };
 
-  // ───── 4 угловые клумбы площади (X = -32 и +46, Z = ±18.5) ─────
+  // ───── 4 угловые клумбы площади (у порталов AFK и Trading ближний угол без ёлки!) ─────
   const BED_W = 14;
   const BED_D = 9;
   const BED_TOP = 0.42;
@@ -1112,19 +1118,19 @@ export function buildLobby(): BuiltLobby {
 
     const px = (lx: number): number => bx + ix * lx;
     const pz = (lz: number): number => bz + sz * lz;
-    addTree(px(-4.5), pz(2.2), 1.0 + hash(index * 5 + 1) * 0.25, GRASS_TOP);
-    addTree(px(-1.2), pz(2.6), 0.9 + hash(index * 5 + 2) * 0.25, GRASS_TOP);
-    addTree(px(-5.0), pz(-1.8), 0.95 + hash(index * 5 + 3) * 0.25, GRASS_TOP);
-    addTree(px(4.8), pz(2.2), 0.9 + hash(index * 5 + 4) * 0.2, GRASS_TOP);
-    shelf(px(-0.2), pz(-1.2), GRASS_TOP);
-    crateStack(px(4.0), pz(-1.8), 3, GRASS_TOP);
+    addTree(px(-5.0), pz(2.2), 1.0 + hash(index * 5 + 1) * 0.25, GRASS_TOP);
+    addTree(px(-2.2), pz(2.6), 0.9 + hash(index * 5 + 2) * 0.25, GRASS_TOP);
+    addTree(px(-5.2), pz(-1.8), 0.95 + hash(index * 5 + 3) * 0.25, GRASS_TOP);
+    // северные клумбы (index 0 и 2) рядом с порталами AFK/Trading оставляют ближний к порталу угол открытым
+    if (index === 1 || index === 3) addTree(px(4.8), pz(2.2), 0.9 + hash(index * 5 + 4) * 0.2, GRASS_TOP);
+    shelf(px(-0.6), pz(-1.5), GRASS_TOP);
+    crateStack(px(4.2), pz(-2.0), 3, GRASS_TOP);
   };
   bed(-32, 18.5, 0);
   bed(-32, -18.5, 1);
   bed(46, 18.5, 2);
   bed(46, -18.5, 3);
 
-  // ящики и контейнеры на площади и у переулков
   crateStack(-22, -19.5, 3);
   crateStack(-21, 20.0, 2);
   crateStack(28, 19.5, 3);
@@ -1144,7 +1150,7 @@ export function buildLobby(): BuiltLobby {
   dumpster(-27, -46.0, 0.22);
   dumpster(33, 46.0, 0.22);
 
-  // ───── центральная терраса и монумент (MON_X = 8, Z = 0) ─────
+  // ───── центральная терраса и монумент ─────
   tblock(MON_X - 18, MON_X + 18, -15, 15, 0, 0.35, terraceMat, PAVE_K);
   tblock(MON_X - 14, MON_X + 14, -11, 11, 0.35, 0.70, terraceMat, PAVE_K);
   const ringO = 5.8;
@@ -1188,7 +1194,7 @@ export function buildLobby(): BuiltLobby {
   statue.position.set(MON_X, 7.4, 0);
   root.add(statue);
 
-  // ───── уличные фонари (вдоль площади и внешних тротуаров) ─────
+  // ───── уличные фонари ─────
   const lampSpots: Array<[number, number]> = [
     [-22, 26.2],
     [10, 26.2],
@@ -1214,7 +1220,8 @@ export function buildLobby(): BuiltLobby {
     addCollider(x, z, 0.45, 0.45, base, base + 8.4);
   }
 
-  // ───── западные пологие бетонные пандусы (X = -64 .. -80) ─────
+  // ───── западные пологие пандусы + закрытые кирпичные торцы за ними ─────
+  const rampWallMat = texMat(brickTexture(8, 34, 48), 0.9);
   for (const sz of [-1, 1]) {
     const zc = sz * STREET_Z;
     stat.add(wedgeGeo(RAMP_L, 0, RAMP_H, STREET_W), concrete, RAMP_X0, 0, zc, 0, Math.PI);
@@ -1229,14 +1236,19 @@ export function buildLobby(): BuiltLobby {
       }
       block(-HALF_X, RAMP_X0 - RAMP_L, zw - 0.35, zw + 0.35, 0, RAMP_H + 1.1, wallConcrete);
     }
-    block(-HALF_X, -HALF_X + 1.2, zc - STREET_W / 2, zc + STREET_W / 2, RAMP_H, RAMP_H + 2.2, wallConcrete);
+    // глухой кирпичный фасад-торец за верхней площадкой пандуса (убирает вид на пустой газон)
+    stat.add(texBox(1.8, 15.0, STREET_W + 1.4, 1 / 3.2), rampWallMat, -HALF_X + 0.5, RAMP_H + 7.5, zc);
+    addCollider(-HALF_X + 0.5, zc, 1.8, STREET_W + 1.4, RAMP_H, RAMP_H + 15.0);
     stat.add(wedgeGeo(RAMP_L, 0.02, RAMP_H + 0.02, 0.25), whiteTile, RAMP_X0, 0, zc - 1.0, 0, Math.PI);
     stat.add(wedgeGeo(RAMP_L, 0.02, RAMP_H + 0.02, 0.25), whiteTile, RAMP_X0, 0, zc + 1.0, 0, Math.PI);
+    // ящики наверху пандуса по бокам и бетонные отбойники у въезда
+    crateStack(-83.5, zc - 4.6, 2, RAMP_H);
+    crateStack(-83.5, zc + 4.6, 1, RAMP_H);
     jerseyBarrier(-62.5, zc - 3.2, 0.22);
     jerseyBarrier(-62.5, zc + 3.2, -0.22);
   }
 
-  // ───── восточная эстакада с двумя широкими туннелями (X = 81 .. 88) ─────
+  // ───── восточная эстакада с двумя широкими туннелями ─────
   const wallSeg = (z0: number, z1: number): void => block(WALL_X0, WALL_X1, z0, z1, 0, WALL_H, wallConcrete);
   wallSeg(-HALF_Z, -(STREET_Z + TUN_HW));
   wallSeg(-(STREET_Z - TUN_HW), STREET_Z - TUN_HW);
@@ -1255,17 +1267,19 @@ export function buildLobby(): BuiltLobby {
   stat.add(box(7.8, 0.55, AREA_Z), concrete, (WALL_X0 + WALL_X1) / 2 - 0.2, WALL_H + 0.275, 0);
   stat.add(box(0.65, 1.35, AREA_Z), wallConcrete, WALL_X0 + 0.15, WALL_H + 1.2, 0);
 
-  // ───── здания: панельно-кирпичные (FH = 5.2, крупные окна 2.6 × 3.6, круглые чердачные окна) + фахверк ─────
+  // ───── здания: панельно-кирпичные (мягкие пилястры, окна на торцах при sideWindows) + фахверк ─────
   const wallMats = [
     texMat(brickTexture(11, 32, 54), 0.9),
-    texMat(brickTexture(8, 34, 48), 0.9),
+    rampWallMat,
     texMat(brickTexture(15, 28, 57), 0.9),
   ];
   const roofTerra = texMat(roofTexture(15, 50, 39), 0.82);
   const roofSlate = texMat(roofTexture(212, 24, 34), 0.82);
   const trimStone = stdMat(0xd6d0c6, 0, 0.78);
-  const timber = stdMat(0x5b3522, 0, 0.82);
-  const frameWood = stdMat(0x693f28, 0, 0.8);
+  // более мягкий серо-коричневый камень пилястр (без чёрных полос) и тёмное дерево для фахверка
+  const pilasterMat = stdMat(0x826356, 0.04, 0.85);
+  const frameWood = stdMat(0x6e4a38, 0.04, 0.82);
+  const fachwerkTimber = stdMat(0x4f2e1c, 0, 0.82);
   const plaster = stdMat(0xdfccb0, 0, 0.85);
   const doorMat = stdMat(0x462613, 0, 0.82);
   const plinth = stdMat(0x888996, 0.04, 0.86);
@@ -1281,6 +1295,7 @@ export function buildLobby(): BuiltLobby {
     matIdx?: number,
     floorsOverride?: number,
     slateRoof = false,
+    sideWindows = false,
   ): void => {
     const idx = bi++;
     const floors = floorsOverride ?? (idx % 2 === 0 ? 5 : 4);
@@ -1305,12 +1320,10 @@ export function buildLobby(): BuiltLobby {
 
     stat.add(texBox(wx, h, wz, 1 / 3.2), wallMat, cx, h / 2, cz);
     addCollider(cx, cz, wx, wz, 0, h);
-    // серый каменный цоколь, пояса этажей и верхний карниз
     stat.add(box(wx + 0.25, 0.85, wz + 0.25), plinth, cx, 0.425, cz);
     for (let f = 1; f < floors; f++) stat.add(box(wx + 0.36, 0.28, wz + 0.36), trimStone, cx, f * FH, cz);
     stat.add(box(wx + 0.9, 0.55, wz + 0.9), trimStone, cx, h + 0.275, cz);
 
-    // двускатная крыша + дормеры с круглыми чердачными окнами + трубы
     const ov = 0.8;
     const rh = Math.min(8.2, 0.44 * dep + 0.6);
     stat.add(gableGeo(len, dep, rh, ov), roofMat, cx, h + 0.55, cz, 0, alongX ? Math.PI / 2 : 0, 0);
@@ -1337,7 +1350,6 @@ export function buildLobby(): BuiltLobby {
       putBox(1.8, 0.35, 1.8, plinth, len * 0.25, h + rh + 2.2, 0);
     }
 
-    // панельная стена: широкие окна 2.6 × 3.6 + вертикальные пилястры между окнами
     const cols = Math.max(2, Math.round(len / 5.5));
     const span = len / cols;
     const winW = Math.min(2.6, span * 0.5);
@@ -1357,15 +1369,41 @@ export function buildLobby(): BuiltLobby {
     }
     for (let c = 0; c <= cols; c++) {
       const a = -len / 2 + span * c;
-      putBox(0.42, h, 0.24, timber, a, h / 2, wallU + 0.05);
+      putBox(0.38, h, 0.22, pilasterMat, a, h / 2, wallU + 0.04);
     }
-    // парадная дверь по центру
     put(archGeo(3.2, 2.7, 0.16), trimStone, 0, 0.2, wallU + 0.04);
     put(archGeo(2.6, 2.4, 0.22), doorMat, 0, 0.2, wallU + 0.07);
     putBox(4.2, 0.25, 1.3, stone, 0, 0.125, wallU + 0.65);
+
+    // окна на боковых торцах угловых зданий (убирает глухие стены на поворотах улиц)
+    if (sideWindows) {
+      const sCols = 2;
+      const sSpan = dep / sCols;
+      const sWinW = Math.min(2.3, sSpan * 0.45);
+      const sRectH = 2.0;
+      for (const endSign of [-1, 1]) {
+        const ex = alongX ? endSign : 0;
+        const ez = alongX ? 0 : endSign;
+        const ryEnd = alongX ? (endSign > 0 ? Math.PI / 2 : -Math.PI / 2) : endSign > 0 ? 0 : Math.PI;
+        const bx = cx + ex * (len / 2);
+        const bz = cz + ez * (len / 2);
+        for (let f = 0; f < floors; f++) {
+          const wy = f * FH + 1.05;
+          for (let sc = 0; sc < sCols; sc++) {
+            const ac = -dep / 2 + sSpan * (sc + 0.5);
+            const wxp = alongX ? bx : cx + ac;
+            const wzp = alongX ? cz + ac : bz;
+            stat.add(archGeo(sWinW + 0.32, sRectH + 0.08, 0.12), frameWood, wxp + ex * 0.04, wy - 0.04, wzp + ez * 0.04, 0, ryEnd, 0);
+            stat.add(archGeo(sWinW, sRectH, 0.16), windowGlass, wxp + ex * 0.07, wy, wzp + ez * 0.07, 0, ryEnd, 0);
+            stat.add(box(0.11, sRectH + sWinW * 0.42, 0.2), frameWood, wxp + ex * 0.09, wy + (sRectH + sWinW * 0.42) / 2, wzp + ez * 0.09, 0, ryEnd, 0);
+            stat.add(box(sWinW, 0.11, 0.2), frameWood, wxp + ex * 0.09, wy + sRectH, wzp + ez * 0.09, 0, ryEnd, 0);
+            stat.add(box(sWinW + 0.6, 0.22, 0.42), trimStone, wxp + ex * 0.16, wy - 0.11, wzp + ez * 0.16, 0, ryEnd, 0);
+          }
+        }
+      }
+    }
   };
 
-  /** Фахверковое здание на востоке центральной площади (оригинал 0:20, 0:26). */
   const fachwerkBuilding = (cx: number, cz: number, len: number, dep: number, face: Face): void => {
     const floors = 4;
     const h = floors * FH;
@@ -1388,7 +1426,7 @@ export function buildLobby(): BuiltLobby {
     stat.add(box(wx, h, wz), plaster, cx, h / 2, cz);
     addCollider(cx, cz, wx, wz, 0, h);
     stat.add(box(wx + 0.3, 0.9, wz + 0.3), plinth, cx, 0.45, cz);
-    for (let f = 1; f <= floors; f++) stat.add(box(wx + 0.36, 0.34, wz + 0.36), timber, cx, f * FH, cz);
+    for (let f = 1; f <= floors; f++) stat.add(box(wx + 0.36, 0.34, wz + 0.36), fachwerkTimber, cx, f * FH, cz);
 
     const rh = 7.4;
     stat.add(gableGeo(len, dep, rh, 0.9), roofTerra, cx, h + 0.2, cz, 0, alongX ? Math.PI / 2 : 0, 0);
@@ -1398,7 +1436,7 @@ export function buildLobby(): BuiltLobby {
     const wallU = dep / 2;
     for (let c = 0; c <= cols; c++) {
       const a = -len / 2 + span * c;
-      putBox(0.45, h, 0.24, timber, a, h / 2, wallU + 0.06);
+      putBox(0.45, h, 0.24, fachwerkTimber, a, h / 2, wallU + 0.06);
     }
     const diagLen = Math.hypot(span, FH) * 0.86;
     const diagAng = Math.atan2(FH, span);
@@ -1410,32 +1448,31 @@ export function buildLobby(): BuiltLobby {
         if (f === floors - 1 && (c === 0 || c === cols - 1)) {
           const b1 = box(diagLen, 0.26, 0.18);
           b1.rotateZ(diagAng);
-          put(b1, timber, a, f * FH + FH / 2, wallU + 0.05);
+          put(b1, fachwerkTimber, a, f * FH + FH / 2, wallU + 0.05);
           const b2 = box(diagLen, 0.26, 0.18);
           b2.rotateZ(-diagAng);
-          put(b2, timber, a, f * FH + FH / 2, wallU + 0.05);
+          put(b2, fachwerkTimber, a, f * FH + FH / 2, wallU + 0.05);
           continue;
         }
-        put(archGeo(2.5, 2.0, 0.12), timber, a, wy - 0.04, wallU + 0.04);
+        put(archGeo(2.5, 2.0, 0.12), fachwerkTimber, a, wy - 0.04, wallU + 0.04);
         put(archGeo(2.2, 1.85, 0.16), windowGlass, a, wy, wallU + 0.07);
-        putBox(0.11, 2.8, 0.2, timber, a, wy + 1.4, wallU + 0.09);
-        putBox(2.2, 0.11, 0.2, timber, a, wy + 1.85, wallU + 0.09);
+        putBox(0.11, 2.8, 0.2, fachwerkTimber, a, wy + 1.4, wallU + 0.09);
+        putBox(2.2, 0.11, 0.2, fachwerkTimber, a, wy + 1.85, wallU + 0.09);
       }
     }
-    put(archGeo(3.6, 2.8, 0.16), timber, 0, 0.2, wallU + 0.04);
+    put(archGeo(3.6, 2.8, 0.16), fachwerkTimber, 0, 0.2, wallU + 0.04);
     put(archGeo(3.0, 2.5, 0.22), doorMat, 0, 0.2, wallU + 0.07);
-    // деревянная веранда перед фасадом
     const pX0 = cx - dep / 2 - 3.2;
     const pX1 = cx - dep / 2;
     block(pX0, pX1, cz - len * 0.46, cz + len * 0.46, 0, 0.35, wood);
     for (let pz0 = cz - len * 0.42; pz0 <= cz + len * 0.42 + 0.1; pz0 += (len * 0.84) / 4) {
-      stat.add(box(0.36, 4.4, 0.36), timber, pX0 + 0.35, 0.35 + 2.2, pz0);
+      stat.add(box(0.36, 4.4, 0.36), fachwerkTimber, pX0 + 0.35, 0.35 + 2.2, pz0);
       addCollider(pX0 + 0.35, pz0, 0.4, 0.4, 0.35, 4.75);
     }
     stat.add(box(4.0, 0.26, len * 0.94), roofTerra, (pX0 + pX1) / 2, 5.1, cz, 0, 0, 0.16);
   };
 
-  // северный и южный ряды зданий (Z = ±72, разные высоты и черепица)
+  // северный и южный ряды зданий (Z = ±72)
   const perimeterRow: Array<[number, number, number, boolean]> = [
     [-68, 24, 5, true],
     [-38, 30, 4, false],
@@ -1445,10 +1482,9 @@ export function buildLobby(): BuiltLobby {
   ];
   for (let i = 0; i < perimeterRow.length; i++) {
     const [bx, len, fl, slate] = perimeterRow[i];
-    building(bx, 72, len, 18, '-z', i % 3, fl, slate);
-    building(bx, -72, len, 18, '+z', (i + 1) % 3, fl === 5 ? 4 : 5, !slate);
+    building(bx, 72, len, 18, '-z', i % 3, fl, slate, i === 0 || i === 4);
+    building(bx, -72, len, 18, '+z', (i + 1) % 3, fl === 5 ? 4 : 5, !slate, i === 0 || i === 4);
   }
-  // каменные парапеты и зелёные газоны в проёмах за улицами (Z = ±65)
   for (const sz of [-1, 1]) {
     block(-HALF_X, WALL_X0, sz > 0 ? 63.0 : -64.4, sz > 0 ? 64.4 : -63.0, 0.22, 1.55, plinth);
     stat.add(box(160, 0.25, 22), bedGrassMat, 0, 0.2, sz * 75);
@@ -1456,14 +1492,17 @@ export function buildLobby(): BuiltLobby {
       addTree(ax, sz * 67.5, 1.05, 0.32, false);
     }
   }
-  // западные дома по бокам сцены Summon
-  building(-75, -18.5, 19, 16, '+x', 2, 4, false);
-  building(-75, 18.5, 19, 16, '+x', 0, 5, true);
 
-  // восточная сторона площади: центральный фахверк + два кирпичных крыла
+  // западные дома (X = -77): центр (Z = ±18.5) И внешние фланги (Z = ±53.5), закрывающие западные углы за пандусами!
+  building(-77, -18.5, 19, 18, '+x', 2, 4, false, true);
+  building(-77, 18.5, 19, 18, '+x', 0, 5, true, true);
+  building(-77, -53.5, 19, 18, '+x', 0, 5, true, true);
+  building(-77, 53.5, 19, 18, '+x', 1, 4, false, true);
+
+  // восточная сторона площади: центральный фахверк + два кирпичных крыла с окнами на торцах
   fachwerkBuilding(71, 0, 22, 16, '-x');
-  building(71, -20, 18, 16, '-x', 1, 5, true);
-  building(71, 20, 18, 16, '-x', 0, 4, false);
+  building(71, -20, 18, 16, '-x', 1, 5, true, true);
+  building(71, 20, 18, 16, '-x', 0, 4, false, true);
 
   // ═════════════ тёмная сцена Summon, Leaderboard, порталы AFK / Trading ═════════════
   const stageMat = stdMat(0x141824, 0.55, 0.48);
@@ -1473,7 +1512,7 @@ export function buildLobby(): BuiltLobby {
 
   const addZone = (zone: LobbyZone, color: number, ringR: number): void => {
     zones.push(zone);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(ringR, 0.11, 8, 64), glowMat(color, 1.1));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(ringR, 0.11, 8, 64), glowMat(color, 1.15));
     ring.rotation.x = Math.PI / 2;
     ring.position.set(zone.x, zone.y + 0.05, zone.z);
     root.add(ring);
@@ -1484,15 +1523,15 @@ export function buildLobby(): BuiltLobby {
     const mat = new THREE.MeshStandardNodeMaterial({
       color,
       emissive: color,
-      emissiveIntensity: 0.9,
+      emissiveIntensity: 0.95,
       transparent: true,
-      opacity: 0.44,
+      opacity: 0.48,
       roughness: 0.45,
       metalness: 0,
       depthWrite: false,
     });
     ownMats.push(mat);
-    pulses.push({ mat, base: 0.9, amp: 0.08, phase: pulses.length * 1.3 });
+    pulses.push({ mat, base: 0.95, amp: 0.10, phase: pulses.length * 1.3 });
     const geo = new THREE.CircleGeometry(r, 48);
     geo.rotateX(-Math.PI / 2);
     const disc = new THREE.Mesh(geo, mat);
@@ -1529,7 +1568,6 @@ export function buildLobby(): BuiltLobby {
     root.add(grp);
   };
 
-  // полукруглый тёмный подиум сцены Summon
   const stageShape = new THREE.Shape();
   stageShape.moveTo(0, -STAGE_R);
   stageShape.absarc(0, 0, STAGE_R, -Math.PI / 2, -Math.PI * 1.5, true);
@@ -1548,7 +1586,6 @@ export function buildLobby(): BuiltLobby {
   arcGlow.rotateX(-Math.PI / 2);
   stat.add(arcGlow, tealGlow, STAGE_CX, STAGE_H + 0.03, 0);
 
-  // 5 широких тёмных ступеней к площади с тонкими неоновыми линиями
   for (let i = 0; i < 5; i++) {
     const x1 = -41 - i * 1.2;
     const top = 0.32 * (i + 1);
@@ -1578,9 +1615,8 @@ export function buildLobby(): BuiltLobby {
   floorDisc(SUMMON_X, STAGE_H, 0, 2.8, TEAL);
   addZone({ id: 'summon', kind: 'summon', title: 'Summon!', x: SUMMON_X, y: STAGE_H, z: 0, r: 3.4 }, TEAL, 3.0);
 
-  // тёмная стена сцены и две большие колонки
   block(-64.0, -60.5, -13.0, 13.0, 0, 22.0, wallMetal);
-  block(-67.0, -64.0, -9.0, 9.0, 0, 22.0, wallMetal);
+  block(-68.0, -64.0, -9.5, 9.5, 0, 22.0, wallMetal);
   for (const sz of [-1, 1]) {
     const cz = sz * 10.2;
     const swH = 11.5;
@@ -1602,7 +1638,6 @@ export function buildLobby(): BuiltLobby {
     }
   }
 
-  // табло Summon сверху (y = 16.5) и надпись Summon ПОД табло (y = 8.4)
   const boardCv = document.createElement('canvas');
   boardCv.width = 1152;
   boardCv.height = 624;
@@ -1640,7 +1675,6 @@ export function buildLobby(): BuiltLobby {
   redrawBoard();
   makeBoard(boardTex, 16.0, 8.5, -60.2, 16.5, 0, Math.PI / 2, 0, TEAL);
 
-  // Top Wins Leaderboard (северо-запад площади)
   const LB_X = -47;
   const LB_Z = 17.5;
   const lbYaw = Math.PI * 0.72;
@@ -1652,8 +1686,8 @@ export function buildLobby(): BuiltLobby {
     addCollider(lbx, lbz, 0.8, 0.8, 0, 6.2);
   }
 
-  // ───── порталы AFK World и Trading Plaza (тёмные кольца + прозрачные парящие подписи) ─────
-  const portalStone = stdMat(0x262b38, 0.35, 0.65);
+  // ───── порталы AFK World и Trading Plaza (не перекрыты ёлкой, сочный цвет внутри кольца) ─────
+  const portalStone = stdMat(0x3a4154, 0.45, 0.55);
   const RING_R = 3.2;
   const RING_CY = 4.2;
   const makePortal = (
@@ -1674,22 +1708,22 @@ export function buildLobby(): BuiltLobby {
     addCollider(ringX, ringZ, 4.0, 4.0, 0, 0.85);
     const ringGeo = new THREE.TorusGeometry(RING_R, 0.55, 8, 12);
     stat.add(ringGeo, portalStone, ringX, RING_CY, ringZ, 0, yaw, 0);
-    const innerRim = new THREE.TorusGeometry(RING_R - 0.46, 0.07, 6, 24);
-    stat.add(innerRim, glowMat(color, 1.15), ringX, RING_CY, ringZ, 0, yaw, 0);
+    stat.add(new THREE.TorusGeometry(RING_R - 0.46, 0.08, 6, 24), glowMat(color, 1.45), ringX, RING_CY, ringZ, 0, yaw, 0);
+    stat.add(new THREE.TorusGeometry(RING_R - 1.35, 0.045, 6, 24), glowMat(color, 1.35), ringX, RING_CY, ringZ, 0, yaw, 0);
 
     const pmat = new THREE.MeshStandardNodeMaterial({
       color,
       emissive: color,
-      emissiveIntensity: 0.95,
+      emissiveIntensity: 1.25,
       transparent: true,
-      opacity: 0.40,
+      opacity: 0.62,
       side: THREE.DoubleSide,
       roughness: 0.35,
       metalness: 0,
       depthWrite: false,
     });
     ownMats.push(pmat);
-    pulses.push({ mat: pmat, base: 0.95, amp: 0.25, phase: pulses.length * 1.7 });
+    pulses.push({ mat: pmat, base: 1.25, amp: 0.25, phase: pulses.length * 1.7 });
     const fill = new THREE.Mesh(new THREE.CircleGeometry(RING_R - 0.48, 24), pmat);
     fill.rotation.set(0, yaw, 0, 'YXZ');
     fill.position.set(ringX, RING_CY, ringZ);
@@ -1714,21 +1748,21 @@ export function buildLobby(): BuiltLobby {
     'afk',
     'AFK World',
     'Stand in AFK for Free Coins!',
-    -28,
-    16.5,
-    -21,
-    9.5,
+    -26,
+    15.2,
+    -20,
+    8.8,
     0x19c8ff,
     '#52dfff',
-    { x: -14.5, z: 4.0, heading: Math.atan2(6.5, -5.5) },
+    { x: -14.0, z: 3.5, heading: Math.atan2(6.0, -5.3) },
   );
-  makePortal('trading', 'trading', 'Trading Plaza', '50 Players', 44, 16.5, 37, 9.5, 0xffd02a, '#ffd84a');
+  makePortal('trading', 'trading', 'Trading Plaza', '50 Players', 42, 15.2, 36, 8.8, 0xffd02a, '#ffd84a');
 
-  // ═════════════ 24 кабинки-клумбы, прозрачные подписи и гигантские наклонённые билборды ═════════════
+  // ═════════════ 24 кабинки-клумбы и наклонённые билборды ═════════════
   const POD_SIZE = 7.2;
   const POD_BASE = 0.22;
-  const POD_H = 0.35; // шаг 0.35 <= STEP (0.45) — персонаж заходит внутрь без прыжка
-  const POD_TOP = POD_BASE + POD_H; // 0.57
+  const POD_H = 0.35;
+  const POD_TOP = POD_BASE + POD_H;
   const POD_Z = 50.2;
   const POD_OFFSETS = [-12.6, -4.2, 4.2, 12.6];
 
@@ -1741,8 +1775,8 @@ export function buildLobby(): BuiltLobby {
   const ARC_R = 3.8;
   const BOARD_TILT = 0.42;
 
-  const podGreen = glowMat(0x2ee84a, 1.05);
-  const podRed = glowMat(0xff2a2a, 1.15);
+  const podGreen = glowMat(0x2ee84a, 1.3);
+  const podRed = glowMat(0xff2a2a, 1.35);
   const podCurbMat = stdMat(0xb6bac9, 0.04, 0.86);
   const podEndlessCurbMat = stdMat(0x6e3a42, 0.08, 0.82);
   const soilMat = stdMat(0x3c2b21, 0, 0.95);
@@ -1819,7 +1853,6 @@ export function buildLobby(): BuiltLobby {
     b.add(box(t, hh, hw * 2 - t * 2), mat, x + hw - t / 2, y, z);
   };
 
-  // кусты и цветы внутри всех 24 кабинок (InstancedMesh)
   const BUSH_OFFSETS: Array<[number, number, number]> = [
     [-2.1, -2.1, 1.0],
     [2.1, -2.1, 0.95],
@@ -1830,17 +1863,9 @@ export function buildLobby(): BuiltLobby {
     [2.3, 0.0, 0.85],
   ];
   const bushCount = BLOCKS.length * 4 * BUSH_OFFSETS.length;
-  const bushMesh = new THREE.InstancedMesh(
-    new THREE.SphereGeometry(0.95, 8, 6),
-    stdMat(0xffffff, 0, 0.85),
-    bushCount,
-  );
+  const bushMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.95, 8, 6), stdMat(0xffffff, 0, 0.85), bushCount);
   const flowerSpots = BLOCKS.length * 4 * 4;
-  const flowerMesh = new THREE.InstancedMesh(
-    new THREE.SphereGeometry(0.22, 6, 5),
-    stdMat(0xffffff, 0, 0.75),
-    flowerSpots,
-  );
+  const flowerMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.22, 6, 5), stdMat(0xffffff, 0, 0.75), flowerSpots);
 
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -1859,7 +1884,6 @@ export function buildLobby(): BuiltLobby {
     addCollider(x, z, POD_SIZE, POD_SIZE, POD_BASE, POD_TOP);
     stat.add(box(POD_SIZE - 0.9, 0.08, POD_SIZE - 0.9), soilMat, x, POD_TOP - 0.01, z);
 
-    // пышные кусты и мелкие цветы по краям клумбы
     q.identity();
     for (let k = 0; k < BUSH_OFFSETS.length; k++) {
       const [ox, oz, s0] = BUSH_OFFSETS[k];
@@ -1880,12 +1904,10 @@ export function buildLobby(): BuiltLobby {
       flowerIdx++;
     }
 
-    // тонкий неоновый контур по краю клумбы (emissive 1.05 не слепит)
     const fb = new GeoBatch();
-    squareRing(fb, podGreen, x, POD_TOP + 0.03, z, POD_SIZE / 2 - 0.14, 0.11, 0.05);
+    squareRing(fb, podGreen, x, POD_TOP + 0.04, z, POD_SIZE / 2 - 0.14, 0.16, 0.08);
     const frame = fb.build(root, false, false)[0];
 
-    // прозрачная парящая подпись над кабинкой
     const cv = document.createElement('canvas');
     cv.width = 512;
     cv.height = 256;
@@ -1962,10 +1984,8 @@ export function buildLobby(): BuiltLobby {
     }
   }
 
-  // СТРОГО ПОСЛЕДНИЙ вызов сборки статики — после всех ящиков, контейнеров, стен, отбойников и опор!
   stat.build(root, true, true);
 
-  // кусты и цветы кабинок
   bushMesh.castShadow = false;
   bushMesh.receiveShadow = true;
   bushMesh.instanceMatrix.needsUpdate = true;
@@ -1974,7 +1994,6 @@ export function buildLobby(): BuiltLobby {
   if (flowerMesh.instanceColor) flowerMesh.instanceColor.needsUpdate = true;
   root.add(bushMesh, flowerMesh);
 
-  // ───── ёлки (стройные тёмно-зелёные ярусы в угловых клумбах и переулках) ─────
   const treeCount = treeSpots.length;
   const trunkMesh = new THREE.InstancedMesh(cyl(0.24, 0.34, 1.5, 8), stdMat(0x6b4423, 0, 0.9), treeCount);
   const TIERS: Array<[number, number, number, number]> = [
@@ -2003,7 +2022,6 @@ export function buildLobby(): BuiltLobby {
     root.add(im);
   }
 
-  // ───── столбики: матрицы и коллайдеры ─────
   q.identity();
   sc.set(1, 1, 1);
   let bn = 0;
@@ -2018,7 +2036,6 @@ export function buildLobby(): BuiltLobby {
   bollardMesh.instanceMatrix.needsUpdate = true;
   root.add(bollardMesh);
 
-  /** Высота земли: длинные пологие западные пандусы и верхняя площадка, остальное — 0. */
   const heightAt = (x: number, z: number): number => {
     if (x >= RAMP_X0) return 0;
     const az = Math.abs(z);
