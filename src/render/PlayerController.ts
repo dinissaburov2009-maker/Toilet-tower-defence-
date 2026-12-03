@@ -79,7 +79,7 @@ export class PlayerController {
   distance = 5.6;
   minDistance = 2.5;
   maxDistance = 18;
-  minPitch = 0.06;
+  minPitch = -0.55;
   maxPitch = 1.25;
   /** Высота точки, на которую смотрит камера (грудь). */
   chestHeight = 1.78;
