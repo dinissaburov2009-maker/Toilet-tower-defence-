@@ -14,7 +14,7 @@ import {
 import { MAP_IDS } from '../core/data/maps';
 import { RANKS, rankBonus, rankIndexFor } from '../core/data/ranks';
 import { ENEMY_IDS } from '../core/data/enemies';
-import { QUESTS, QUEST_IDS, isQuestDone, type BoosterKind, type QuestDef, type QuestInput } from '../core/data/quests';
+import { QUESTS, QUEST_IDS, questValue, type BoosterKind, type QuestDef, type QuestInput, type QuestPeriod } from '../core/data/quests';
 import type { Difficulty, EnemyId, MapId, Rarity, UnitId } from '../core/types';
 import { getStorageAdapter, loadJSON, saveJSON } from './storage';
 
@@ -219,6 +219,12 @@ export interface DailyInfo {
 }
 
 /** Данные, которые сохраняются на диск (owned и copies считаются из instances). */
+/** Снимок статистики на начало периода квестов (прогресс Daily/Weekly = текущая статистика минус снимок). */
+export interface QuestBase {
+  key: string;
+  input: QuestInput;
+}
+
 interface SavedProfile {
   coins: number;
   gems: number;
@@ -241,6 +247,8 @@ interface SavedProfile {
   stats: Stats;
   /** Забранные квесты (id -> true). */
   questsClaimed: Record<string, true>;
+  /** Точка отсчёта Daily/Weekly квестов: ключ периода и снимок статистики на его начало. */
+  questBase: Record<QuestPeriod, QuestBase>;
   /** Названия рангов, награда которых уже получена. */
   claimedRanks: string[];
   /** Враги, убитые хотя бы раз (открыты в Index). */
@@ -286,6 +294,10 @@ interface MetaActions {
   activateBooster(kind: BoosterKind): boolean;
   isBoostActive(kind: BoosterKind): boolean;
   questInput(): QuestInput;
+  /** Если начался новый день/неделя — обнулить прогресс и забранные квесты этого периода. */
+  rollQuests(): void;
+  /** Прогресс квеста с учётом периода (Daily/Weekly считаются от начала периода). */
+  questProgress(q: QuestDef): number;
   isQuestClaimed(id: string): boolean;
   claimQuest(id: string): QuestDef | null;
   redeemCode(raw: string): { ok: boolean; reason?: 'unknown' | 'used' | 'empty'; reward?: PromoReward };
@@ -431,6 +443,7 @@ function defaults(): ProfileData {
     showFps: false,
     stats: emptyStats(),
     questsClaimed: {},
+    questBase: emptyQuestBase(),
     claimedRanks: [],
     seenEnemies: [],
     boosters: { coins: 0, luck: 0 },
@@ -443,6 +456,36 @@ const isEnemyId = (x: unknown): x is EnemyId => typeof x === 'string' && (ENEMY_
 const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const num = (x: unknown, d: number, min = 0): number => (typeof x === 'number' && Number.isFinite(x) ? Math.max(min, x) : d);
 const int = (x: unknown, d: number): number => Math.floor(num(x, d));
+
+const ZERO_QUEST_INPUT: QuestInput = { kills: 0, waves: 0, wins: 0, summons: 0, endless: 0, units: 0, placed: 0, insaneWins: 0 };
+
+function emptyQuestBase(): Record<QuestPeriod, QuestBase> {
+  return { daily: { key: '', input: { ...ZERO_QUEST_INPUT } }, weekly: { key: '', input: { ...ZERO_QUEST_INPUT } } };
+}
+
+function sanitizeQuestInput(raw: unknown): QuestInput {
+  if (!isRecord(raw)) return { ...ZERO_QUEST_INPUT };
+  return {
+    kills: int(raw.kills, 0),
+    waves: int(raw.waves, 0),
+    wins: int(raw.wins, 0),
+    summons: int(raw.summons, 0),
+    endless: int(raw.endless, 0),
+    units: int(raw.units, 0),
+    placed: int(raw.placed, 0),
+    insaneWins: int(raw.insaneWins, 0),
+  };
+}
+
+function sanitizeQuestBase(raw: unknown): Record<QuestPeriod, QuestBase> {
+  const out = emptyQuestBase();
+  if (!isRecord(raw)) return out;
+  for (const p of ['daily', 'weekly'] as const) {
+    const r = raw[p];
+    if (isRecord(r) && typeof r.key === 'string') out[p] = { key: r.key, input: sanitizeQuestInput(r.input) };
+  }
+  return out;
+}
 
 function sanitizeClaimed(raw: unknown): Record<string, true> {
   const out: Record<string, true> = {};
@@ -560,6 +603,7 @@ function sanitize(raw: Partial<SavedProfile> | undefined): ProfileData {
     showFps: raw.showFps === true,
     stats: sanitizeStats(raw.stats),
     questsClaimed: sanitizeClaimed(raw.questsClaimed),
+    questBase: sanitizeQuestBase(raw.questBase),
     claimedRanks: Array.isArray(raw.claimedRanks)
       ? Array.from(new Set(raw.claimedRanks.filter((n): n is string => typeof n === 'string' && rankNames.includes(n))))
       : [],
@@ -669,6 +713,21 @@ export function dayKey(d: Date = new Date()): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${d.getFullYear()}-${m}-${day}`;
+}
+
+/** Ключ периода квестов: день или неделя (с понедельника), по локальному времени. */
+export function questPeriodKey(period: QuestPeriod, now: Date = new Date()): string {
+  if (period === 'daily') return dayKey(now);
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return dayKey(d);
+}
+
+/** Через сколько мс начнётся следующий день / неделя (понедельник 00:00). */
+export function questResetIn(period: QuestPeriod, now: Date = new Date()): number {
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  if (period === 'weekly') next.setDate(next.getDate() + ((8 - next.getDay()) % 7));
+  return Math.max(0, next.getTime() - now.getTime());
 }
 
 function daysBetween(a: string, b: string): number {
@@ -956,12 +1015,40 @@ export const useMetaStore = create<MetaState>()((set, get) => {
       };
     },
 
+    rollQuests: () => {
+      const s = get();
+      const now = new Date();
+      const cur = s.questInput();
+      const base = { ...s.questBase };
+      let claimed = s.questsClaimed;
+      let changed = false;
+      for (const p of ['daily', 'weekly'] as const) {
+        const key = questPeriodKey(p, now);
+        if (base[p].key === key) continue;
+        base[p] = { key, input: cur };
+        const next: Record<string, true> = { ...claimed };
+        for (const q of QUESTS) if (q.period === p) delete next[q.id];
+        claimed = next;
+        changed = true;
+      }
+      if (changed) set({ questBase: base, questsClaimed: claimed });
+    },
+
+    questProgress: (q) => {
+      const s = get();
+      const cur = questValue(q.stat, s.questInput());
+      const b = s.questBase[q.period];
+      if (b.key !== questPeriodKey(q.period)) return 0;
+      return Math.max(0, cur - questValue(q.stat, b.input));
+    },
+
     isQuestClaimed: (id) => get().questsClaimed[id] === true,
 
     claimQuest: (id) => {
+      get().rollQuests();
       const s = get();
       const q = QUESTS.find((x) => x.id === id);
-      if (!q || s.questsClaimed[id] || !isQuestDone(q, s.questInput())) return null;
+      if (!q || s.questsClaimed[id] || s.questProgress(q) < q.target) return null;
       const r = q.reward;
       const patch: Partial<ProfileData> = {
         coins: s.coins + (r.coins ?? 0),
@@ -1122,6 +1209,7 @@ function snapshot(s: MetaState): SavedProfile {
     showFps: s.showFps,
     stats: s.stats,
     questsClaimed: s.questsClaimed,
+    questBase: s.questBase,
     claimedRanks: s.claimedRanks,
     seenEnemies: s.seenEnemies,
     boosters: s.boosters,
