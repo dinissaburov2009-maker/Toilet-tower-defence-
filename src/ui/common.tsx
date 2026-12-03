@@ -6,15 +6,28 @@ import './comic.css';
 
 /** Общие мелочи для окон лобби (Summon, Your Units, Index, Shop, Quests, Settings). */
 
-export const RARITIES: Rarity[] = ['basic', 'rare', 'epic', 'mythic', 'godly'];
+export const RARITIES: Rarity[] = ['basic', 'uncommon', 'rare', 'epic', 'legendary', 'mythic', 'godly', 'exclusive'];
 
 export const RARITY_NAMES: Record<Rarity, string> = {
   basic: 'Basic',
+  uncommon: 'Uncommon',
   rare: 'Rare',
   epic: 'Epic',
+  legendary: 'Legendary',
   mythic: 'Mythic',
   godly: 'Godly',
+  exclusive: 'Exclusive',
 };
+
+/** Порядок редкостей по возрастанию (для «лучший дроп» и сортировок). */
+export const RARITY_RANK: Record<Rarity, number> = { basic: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4, mythic: 5, godly: 6, exclusive: 7 };
+
+/** Звук открытия карточки призыва по редкости. */
+export function revealSound(r: Rarity): void {
+  if (r === 'godly' || r === 'exclusive') sound.play('godly');
+  else if (r === 'mythic' || r === 'legendary' || r === 'epic') sound.play('rare');
+  else sound.play('ui');
+}
 
 export const ATTACK_NAMES: Record<AttackKind, string> = {
   bullet: 'Пули',
