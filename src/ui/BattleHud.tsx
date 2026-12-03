@@ -1,6 +1,7 @@
-import { MAPS } from '../core/data/maps';
+import { DIFFICULTIES, MAPS } from '../core/data/maps';
 import { UNITS } from '../core/data/units';
 import type { SimSpeed } from '../core/Simulation';
+import type { Difficulty } from '../core/types';
 import { sound } from '../audio/SoundEngine';
 import { useMatchStore } from '../store/matchStore';
 import { TowerInspector } from './TowerInspector';
@@ -13,7 +14,17 @@ const fmt = (n: number): string => {
   return String(n);
 };
 
-const DIFF_NAMES = { easy: 'Easy', normal: 'Normal', nightmare: 'Nightmare', endless: 'Endless' } as const;
+const DIFF_NAMES: Record<Difficulty, string> = {
+  easy: DIFFICULTIES.easy.name,
+  normal: DIFFICULTIES.normal.name,
+  hard: DIFFICULTIES.hard.name,
+  insane: DIFFICULTIES.insane.name,
+  nightmare: DIFFICULTIES.nightmare.name,
+  endless: DIFFICULTIES.endless.name,
+};
+
+/** Цикл скорости симуляции: 1 -> 1.5 -> 2 -> 1. */
+const NEXT_SPEED: Record<SimSpeed, SimSpeed> = { 1: 1.5, 1.5: 2, 2: 1 };
 
 /** Боевой HUD: волна, HP базы, Cash, скорость, пауза, Auto-Skip, босс-бар, слоты колоды. */
 export function BattleHud() {
@@ -32,6 +43,8 @@ export function BattleHud() {
   const boss = useMatchStore((s) => s.boss);
   const loadout = useMatchStore((s) => s.loadout);
   const counts = useMatchStore((s) => s.counts);
+  const totalPlaced = useMatchStore((s) => s.totalPlaced);
+  const maxUnits = useMatchStore((s) => s.maxUnits);
   const placing = useMatchStore((s) => s.placing);
   const camMode = useMatchStore((s) => s.camMode);
   const toggleCamMode = useMatchStore((s) => s.toggleCamMode);
@@ -61,7 +74,7 @@ export function BattleHud() {
 
   const onSpeed = () => {
     ui();
-    setSpeed((speed % 3 + 1) as SimSpeed);
+    setSpeed(NEXT_SPEED[speed]);
   };
 
   const onSlot = (id: (typeof loadout)[number]) => {
@@ -93,7 +106,10 @@ export function BattleHud() {
             <div className="bh-hp-fill" style={{ width: `${hpPct}%` }} />
             <span>❤ {baseHp}/{baseMaxHp}</span>
           </div>
-          <div className="bh-chip bh-cash">💰 {fmt(cash)}</div>
+          <div className="bh-chip bh-cash">
+            💰 {fmt(cash)}
+            <small>👥 {totalPlaced}/{maxUnits}</small>
+          </div>
         </div>
 
         <div className="bh-row bh-tools">
@@ -151,7 +167,7 @@ export function BattleHud() {
             const u = UNITS[id];
             const n = counts[id];
             const limited = u.limit > 0;
-            const full = limited && n >= u.limit;
+            const full = (limited && n >= u.limit) || totalPlaced >= maxUnits;
             const poor = cash < u.placeCost;
             const off = !playing || full;
             return (
@@ -197,7 +213,7 @@ export function BattleHud() {
               <span>🪙 +{outcome.coins}</span>
               <span>💎 +{outcome.gems}</span>
             </div>
-            {outcome.xp > 0 && <p className="bh-note">+{outcome.xp} XP</p>}
+            {outcome.totalDamage > 0 && <p className="bh-note">Урон за матч: {fmt(outcome.totalDamage)}</p>}
             {outcome.rankUp && <p className="bh-note">Новый ранг: {outcome.rankUp}!</p>}
             {outcome.newBestWave && <p className="bh-note">Новый рекорд Endless!</p>}
             {outcome.unlockedMap && <p className="bh-note">Открыта карта: {MAPS[outcome.unlockedMap].name}</p>}
