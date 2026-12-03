@@ -35,9 +35,18 @@ interface LobbyHudProps {
   onBusy: (busy: boolean) => void;
 }
 
-const DIFF_ORDER: Difficulty[] = ['easy', 'normal', 'nightmare', 'endless'];
+const DIFF_ORDER: Difficulty[] = ['easy', 'normal', 'hard', 'insane', 'nightmare', 'endless'];
 
 const UPDATE_LOG: { ver: string; items: string[] }[] = [
+  {
+    ver: 'v0.6 — Этап 1: ядро',
+    items: [
+      '8 редкостей, 10 юнитов (TV Woman, Pumpkin Farmer), 6 сложностей',
+      'Карты Toilet City и Cameraman HQ',
+      'Ранги по Total Damage, Basic / Mythic / Spider / Titan Crate',
+      'Скорость 1x / 1.5x / 2x, лимит 15 юнитов на карту',
+    ],
+  },
   {
     ver: 'v0.5 — Index, Shop, Quests',
     items: [
@@ -58,7 +67,7 @@ const UPDATE_LOG: { ver: string; items: string[] }[] = [
   },
   {
     ver: 'v0.3 — Живая площадь',
-    items: ['Сцена Summon с табло шансов', 'Платформы Matchmaking: Neon City, Endless, Reactor HQ', 'AFK World: +10 Coins и +1 Gem каждые 15 с', 'Trading Plaza (скоро онлайн)'],
+    items: ['Сцена Summon с табло шансов', 'Платформы Matchmaking: Toilet City, Endless, Cameraman HQ', 'AFK World: +10 Coins и +1 Gem каждые 15 с', 'Trading Plaza (скоро онлайн)'],
   },
   {
     ver: 'v0.2 — Персонаж',
@@ -99,7 +108,7 @@ function QuickMatchModal({ canPlay, onClose }: { canPlay: boolean; onClose: () =
   const bestEndless = useMetaStore((s) => s.bestEndless);
   const isMapUnlocked = useMetaStore((s) => s.isMapUnlocked);
   const startMatch = useMatchStore((s) => s.startMatch);
-  const [map, setMap] = useState<MapId>('neon_city');
+  const [map, setMap] = useState<MapId>('toilet_city');
   const [msg, setMsg] = useState('');
 
   const unlocked = isMapUnlocked(map);
@@ -192,10 +201,11 @@ function RankModal({ rankIndex, onClose }: { rankIndex: number; onClose: () => v
       {RANKS.map((r, i) => (
         <div key={r.name} className={`lh-rank-row ${i === rankIndex ? 'cur' : ''}`}>
           <b>{r.name}</b>
+          <small>{fmtNum(r.from)} урона</small>
           <span>{r.bonus}</span>
         </div>
       ))}
-      <div className="lh-box">XP даётся за убийства врагов, пройденные волны, победы и квесты. Бонус ранга к стартовому Cash действует в каждом матче, бонус удачи — в Summon.</div>
+      <div className="lh-box">Ранг растёт от Total Damage — всего урона, нанесённого врагам. За каждый новый ранг даётся награда. Бонус ранга к стартовому Cash действует в каждом матче, бонус удачи — в Summon.</div>
     </Modal>
   );
 }
@@ -203,8 +213,10 @@ function RankModal({ rankIndex, onClose }: { rankIndex: number; onClose: () => v
 export function LobbyHud({ canPlay, onGraphicsChange, onBusy }: LobbyHudProps) {
   const coins = useMetaStore((s) => s.coins);
   const gems = useMetaStore((s) => s.gems);
-  const loadout = useMetaStore((s) => s.loadout);
-  const xp = useMetaStore((s) => s.xp);
+  const loadoutUids = useMetaStore((s) => s.loadout);
+  const instances = useMetaStore((s) => s.instances);
+  const loadoutUnitIds = useMetaStore((s) => s.loadoutUnitIds);
+  const totalDamage = useMetaStore((s) => s.stats.totalDamage);
   const clearedCount = useMetaStore((s) => Object.keys(s.cleared).length);
   const lastDaily = useMetaStore((s) => s.lastDaily);
   const claimableQuests = useClaimableQuests();
@@ -217,7 +229,9 @@ export function LobbyHud({ canPlay, onGraphicsChange, onBusy }: LobbyHudProps) {
   }, [modal, onBusy]);
   useEffect(() => () => onBusy(false), [onBusy]);
 
-  const rank = useMemo(() => computeRank(xp), [xp]);
+  const rank = useMemo(() => computeRank(totalDamage), [totalDamage]);
+  /** unitId экипированных экземпляров по слотам (пересчёт при смене колоды или коллекции). */
+  const slotIds = useMemo(() => loadoutUnitIds(), [loadoutUnitIds, loadoutUids, instances]);
 
   const open = (m: HudModal): void => setModal(m);
   const close = (): void => setModal(null);
@@ -301,7 +315,7 @@ export function LobbyHud({ canPlay, onGraphicsChange, onBusy }: LobbyHudProps) {
           </div>
           <div className="lh-slots">
             {Array.from({ length: LOADOUT_SLOTS }, (_, i) => {
-              const id = loadout[i];
+              const id = slotIds[i];
               if (!id) {
                 return (
                   <button
