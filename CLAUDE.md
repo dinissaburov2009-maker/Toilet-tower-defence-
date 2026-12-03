@@ -53,7 +53,10 @@
     - [x] 3B — `YourUnitsModal` + новый `SummonModal` + ящики/продажа в `metaStore` (код написан; `tsc`/`build` НЕ прогонялись)
     - [x] 3C — `IndexModal`, `ShopModal`, `QuestsModal`, `CrateReveal`, `core/data/quests.ts`; эмодзи `UNIT_ICON`, 2D-`Lobby` и `InventoryModal` удалены; в `metaStore`: статистика, квесты, бустеры, Titan/Spider Crate (код написан; `tsc`/`build` НЕ прогонялись)
   - [ ] Этап 4 — персонаж в бою, переключатель камеры, графика карт/моделей
-  - [ ] Этап 5 — metaStore v2 (инстансы юнитов, XP/ранг, бустеры, квесты)
+  - [ ] Этап 5 — metaStore v2 (инстансы юнитов, XP/ранг, бустеры, квесты) — заменён новым планом (см. «Состояние Этапа 1 (1.1–1.4)»)
+- Новый план (редизайн под Roblox TTD): Этап 1 (части 1.1–1.4) — данные, сторы, потребители; Этапы 2–4 — визуальный редизайн 3D-лобби, UI-окон и боевого HUD
+  - [x] 1.1–1.3 `core/types.ts`, `core/data/*` (units, maps, ranks, quests), `store/*` (metaStore v3, matchStore)
+  - [x] 1.4 потребители обновлены: `render/`, `App.tsx`, `index.css`, `ui/` (код написан; `npm ci` + `tsc`/`build` нужно прогнать в Actions — локально без node_modules проверен только tsc с шимами)
 
 ## API ядра (для render/ и store/)
 - `new Simulation(mapId, difficulty)`; каждый кадр `sim.update(realDt)`. Фикс. тик 20 Hz, `sim.alpha` — интерполяция.
@@ -144,7 +147,16 @@
 - `Simulation`: `kills`, `killsByType`; `result()` отдаёт `kills` и `killedTypes`. `matchStore.finalize` передаёт их в `metaStore.applyMatchResult(..., { kills, killedTypes })`, итоговые монеты берутся из ответа (учитывает 2x Coins).
 - `metaStore` (формат сохранения остаётся `ttd_profile_v1`, новые поля необязательные и чинятся в `sanitize`): `stats {kills, wavesCleared, wins, summons}`, `questsClaimed`, `rankXp`, `seenEnemies`, `boosters {coins, luck}` (в запасе), `boostUntil {coins, luck}` (мс, `Date.now()`). Действия: `buyBooster(kind, 'coins'|'gems', n)`, `activateBooster(kind)`, `isBoostActive(kind)`, `questInput()`, `isQuestClaimed(id)`, `claimQuest(id)`. `CrateKind = basic | mythic | spider | titan`; `summon(count: 1|3|10, rng, crate)`; `crateCost(def, count)` (x3 -5%, x10 -10%); `luckChance` (2x Luck удваивает шанс Epic+). 2x Coins удваивает монеты матча и AFK (`AfkHud`).
 - `ui/IndexModal.tsx` (`<IndexModal onClose/>`): вкладки Units/Enemies; юниты — силуэт, пока не открыты, но цена и статы видны; враги открываются первым убийством (`seenEnemies`), до этого «???».
-- `ui/ShopModal.tsx` (`<ShopModal onClose/>`): вкладки Crates (Titan Crate 400 Gems, Spider Crate 150 Gems; Buy 1/3/10, таблица шансов), Boosters (за Coins или Gems), Daily (ежедневная награда + промокоды PEAK2026/TITAN/SKIBIDI). Открытие ящиков — `ui/CrateReveal.tsx`.
+- `ui/ShopModal.tsx` (`<ShopModal onClose/>`): вкладки Crates (Injured Titan Crate 600/1800/6000 Gems, Exclusive Spider Crate 100/300/1000 Gems; Buy 1/3/10, таблица шансов), Boosters (за Coins или Gems), Daily (ежедневная награда + промокоды PEAK2026/TITAN/SKIBIDI). Открытие ящиков — `ui/CrateReveal.tsx`.
 - `ui/QuestsModal.tsx` (`<QuestsModal onClose/>`, `useClaimableQuests()`): список с прогресс-барами, готовые вверху, `Claim`.
 - Index из зоны Summon: `App` держит `ZoneModal {kind:'index'}`, закрытие возвращает в Summon; в `LobbyHud` — `indexBack`.
-- Не реализовано до Этапа 5: экземпляры юнитов (дубликаты по-прежнему сразу превращаются в монеты), переключатели Auto Sell, настоящий XP/ранг, миграция `v1 -> v2`. Spider Crate назван по ТЗ, отдельного юнита-паука в игре нет (в основном Epic).
+- (Устарело: экземпляры юнитов, Auto Sell и ранг по Total Damage реализованы в Этапе 1, см. раздел ниже.)
+
+## Состояние Этапа 1 (1.1–1.4)
+- Типы: 8 редкостей (`basic, uncommon, rare, epic, legendary, mythic, godly, exclusive`), 6 сложностей (`easy, normal, hard, insane, nightmare, endless`), 10 юнитов (+ `tv_woman`, `pumpkin_farmer`), `MapId = 'cameraman_hq' | 'toilet_city'` (старые `reactor_hq`/`neon_city` переименованы миграцией в `metaStore`), `TARGET_MODES = first/last/closest/strongest`.
+- `metaStore` (ключ `ttd_profile_v3`): коллекция — `instances: {uid, unitId}[]`, колода `loadout` хранит uid экземпляров (до 5), `loadoutUnitIds()` даёт unitId по слотам, `copies`/`owned` производные. Ранг считается по `stats.totalDamage` (`core/data/ranks.ts`: `rankProgress`, `rankBonus`), `claimRank` выдаёт награды. Auto Sell — 5 редкостей (`AUTO_SELL_RARITIES`).
+- Ящики (`CRATES`): Basic 100/900 Coins, Mythic 900/8100 Coins, Exclusive Spider 100/300/1000 Gems, Injured Titan 600/1800/6000 Gems; `crateCost(def, 1|3|10)`. Скидки нет у Spider/Titan; Summon x10 для Basic/Mythic — 10% OFF.
+- `matchStore`: скорость `SimSpeed = 1 | 1.5 | 2` (цикл 1 -> 1.5 -> 2 -> 1), `loadout: UnitId[]`, `totalPlaced`/`maxUnits` (15), `placeRotation` + `rotatePlacing()`.
+- render: `ModelFactory.BUILDERS` — все 10 юнитов (TV Woman: фиолетовый костюм, оранжевый гипно-проектор; Pumpkin Farmer: грядка с тыквами и пугалом, число тыкв растёт с уровнем); `PortraitRenderer.RARITY_COLOR` на 8 редкостей; `TowerRenderer.setGhost(unitId, x, z, valid, rotation = 0)`; `LobbyMapBuilder.RARITY_ROWS` — 8 редкостей, табло рисует только строки с шансом > 0 (Exclusive скрыт).
+- ui: общие `RARITIES`, `RARITY_NAMES`, `RARITY_RANK`, `revealSound` — в `ui/common.tsx`; CSS-классы `.r-<rarity>` для всех 8 редкостей в `index.css`; `ui/rank.ts` `computeRank(totalDamage)`; `BattleHud`/`ZoneModals`/`LobbyHud` показывают все 6 сложностей; `QuestsModal` берёт снимок из `metaStore.questInput()`.
+- Не входит в Этап 1: кнопка поворота призрака в боевом HUD (в сторе `rotatePlacing` есть), визуальный редизайн лобби/окон/HUD (Этапы 2–4).
