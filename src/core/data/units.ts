@@ -1,4 +1,4 @@
-import type { LevelStats, Rarity, UnitDef, UnitId } from '../types';
+import type { LevelStats, Rarity, TargetMode, UnitDef, UnitId } from '../types';
 
 /** Базовый уровень с нулевыми значениями; переопределяем только нужное. */
 const BASE: LevelStats = {
@@ -42,10 +42,10 @@ export const UNITS: Record<UnitId, UnitDef> = {
   speakerman: {
     id: 'speakerman',
     name: 'Speakerman',
-    rarity: 'rare',
+    rarity: 'uncommon',
     role: 'AoE + замедление',
     attack: 'pulse',
-    placeCost: 350,
+    placeCost: 200,
     limit: 0,
     height: 2.7,
     levels: [
@@ -62,21 +62,21 @@ export const UNITS: Record<UnitId, UnitDef> = {
     rarity: 'epic',
     role: 'Гипно-конус: поджог + замедление',
     attack: 'cone',
-    placeCost: 600,
+    placeCost: 700,
     limit: 0,
     height: 2.8,
     levels: [
-      lv({ damage: 10, cooldown: 1.4, range: 8, slow: 0.4, slowDur: 1.5, burnDps: 14, burnDur: 3, coneHalfAngle: 0.5 }),
-      lv({ upgradeCost: 550, damage: 18, cooldown: 1.3, range: 8.5, slow: 0.45, slowDur: 1.6, burnDps: 26, burnDur: 3.2, coneHalfAngle: 0.55 }),
-      lv({ upgradeCost: 1100, damage: 30, cooldown: 1.2, range: 9, slow: 0.5, slowDur: 1.8, burnDps: 46, burnDur: 3.5, coneHalfAngle: 0.62 }),
-      lv({ upgradeCost: 2200, damage: 48, cooldown: 1.1, range: 9.6, slow: 0.58, slowDur: 2, burnDps: 80, burnDur: 3.8, coneHalfAngle: 0.7 }),
-      lv({ upgradeCost: 4200, damage: 80, cooldown: 1, range: 10.4, slow: 0.65, slowDur: 2.2, burnDps: 140, burnDur: 4, coneHalfAngle: 0.8 }),
+      lv({ damage: 90, cooldown: 1, range: 10, slow: 0.4, slowDur: 1.5, burnDps: 14, burnDur: 3, coneHalfAngle: 0.55 }),
+      lv({ upgradeCost: 550, damage: 118, cooldown: 0.85, range: 11.2, slow: 0.45, slowDur: 1.6, burnDps: 26, burnDur: 3.2, coneHalfAngle: 0.6 }),
+      lv({ upgradeCost: 1100, damage: 145, cooldown: 0.7, range: 12.5, slow: 0.5, slowDur: 1.8, burnDps: 46, burnDur: 3.5, coneHalfAngle: 0.65 }),
+      lv({ upgradeCost: 2200, damage: 173, cooldown: 0.6, range: 13.8, slow: 0.58, slowDur: 2, burnDps: 80, burnDur: 3.8, coneHalfAngle: 0.7 }),
+      lv({ upgradeCost: 4200, damage: 200, cooldown: 0.5, range: 15, slow: 0.65, slowDur: 2.2, burnDps: 140, burnDur: 4, coneHalfAngle: 0.8 }),
     ],
   },
   laser_cameraman: {
     id: 'laser_cameraman',
     name: 'Laser Cameraman',
-    rarity: 'epic',
+    rarity: 'legendary',
     role: 'Одиночный DPS с разгоном',
     attack: 'beam',
     placeCost: 750,
@@ -93,7 +93,7 @@ export const UNITS: Record<UnitId, UnitDef> = {
   rocket_cameraman: {
     id: 'rocket_cameraman',
     name: 'Rocket Cameraman',
-    rarity: 'epic',
+    rarity: 'rare',
     role: 'Тяжёлый сплэш',
     attack: 'rocket',
     placeCost: 900,
@@ -107,21 +107,21 @@ export const UNITS: Record<UnitId, UnitDef> = {
       lv({ upgradeCost: 5800, damage: 600, cooldown: 1.6, range: 14, splash: 4.5, projectileSpeed: 20, shots: 2 }),
     ],
   },
-  scientist: {
-    id: 'scientist',
-    name: 'Scientist Cameraman',
-    rarity: 'rare',
-    role: 'Ферма Cash (лимит 3)',
-    attack: 'farm',
-    placeCost: 400,
-    limit: 3,
-    height: 2.5,
+  tv_woman: {
+    id: 'tv_woman',
+    name: 'TV Woman',
+    rarity: 'mythic',
+    role: 'Гипно-конус: поджог + замедление',
+    attack: 'cone',
+    placeCost: 700,
+    limit: 0,
+    height: 2.7,
     levels: [
-      lv({ waveIncome: 120, tickIncome: 4, cooldown: 5, range: 0 }),
-      lv({ upgradeCost: 400, waveIncome: 220, tickIncome: 8, cooldown: 5, range: 0 }),
-      lv({ upgradeCost: 850, waveIncome: 380, tickIncome: 14, cooldown: 5, range: 0 }),
-      lv({ upgradeCost: 1700, waveIncome: 650, tickIncome: 24, cooldown: 5, range: 0 }),
-      lv({ upgradeCost: 3400, waveIncome: 1100, tickIncome: 40, cooldown: 5, range: 0 }),
+      lv({ damage: 90, cooldown: 0.9, range: 9, slow: 0.3, slowDur: 1.5, burnDps: 18, burnDur: 3, coneHalfAngle: 0.55 }),
+      lv({ upgradeCost: 1000, damage: 200, cooldown: 0.8, range: 11, slow: 0.35, slowDur: 1.7, burnDps: 40, burnDur: 3.2, coneHalfAngle: 0.6 }),
+      lv({ upgradeCost: 2300, damage: 340, cooldown: 0.7, range: 12.5, slow: 0.4, slowDur: 1.9, burnDps: 70, burnDur: 3.5, coneHalfAngle: 0.65 }),
+      lv({ upgradeCost: 4200, damage: 520, cooldown: 0.6, range: 14, slow: 0.45, slowDur: 2, burnDps: 110, burnDur: 3.8, coneHalfAngle: 0.7 }),
+      lv({ upgradeCost: 7500, damage: 800, cooldown: 0.5, range: 15.5, slow: 0.5, slowDur: 2.1, burnDps: 170, burnDur: 4, coneHalfAngle: 0.75 }),
     ],
   },
   titan_speakerman: {
@@ -130,7 +130,7 @@ export const UNITS: Record<UnitId, UnitDef> = {
     rarity: 'mythic',
     role: 'Быстрый splash-обстрел',
     attack: 'burst',
-    placeCost: 1800,
+    placeCost: 1000,
     limit: 0,
     height: 4.6,
     levels: [
@@ -147,7 +147,7 @@ export const UNITS: Record<UnitId, UnitDef> = {
     rarity: 'godly',
     role: 'Флагман: рельсотроны и луч ядра',
     attack: 'beam',
-    placeCost: 3500,
+    placeCost: 2000,
     limit: 0,
     height: 5.2,
     levels: [
@@ -158,21 +158,86 @@ export const UNITS: Record<UnitId, UnitDef> = {
       lv({ upgradeCost: 20000, damage: 1000, cooldown: 0.1, range: 16, splash: 3, beamMaxMul: 7 }),
     ],
   },
+  scientist: {
+    id: 'scientist',
+    name: 'Scientist Cameraman',
+    rarity: 'exclusive',
+    role: 'Ферма Cash (лимит 4)',
+    attack: 'farm',
+    placeCost: 200,
+    limit: 4,
+    height: 2.5,
+    levels: [
+      lv({ waveIncome: 100, tickIncome: 3, cooldown: 5, range: 0 }),
+      lv({ upgradeCost: 300, waveIncome: 150, tickIncome: 5, cooldown: 5, range: 0 }),
+      lv({ upgradeCost: 600, waveIncome: 250, tickIncome: 8, cooldown: 5, range: 0 }),
+      lv({ upgradeCost: 1200, waveIncome: 400, tickIncome: 13, cooldown: 5, range: 0 }),
+      lv({ upgradeCost: 2400, waveIncome: 600, tickIncome: 20, cooldown: 5, range: 0 }),
+    ],
+  },
+  pumpkin_farmer: {
+    id: 'pumpkin_farmer',
+    name: 'Pumpkin Farmer',
+    rarity: 'exclusive',
+    role: 'Ферма Cash (лимит 3)',
+    attack: 'farm',
+    placeCost: 100,
+    limit: 3,
+    height: 2,
+    levels: [
+      lv({ waveIncome: 50, tickIncome: 2, cooldown: 5, range: 0 }),
+      lv({ upgradeCost: 300, waveIncome: 100, tickIncome: 3, cooldown: 5, range: 0 }),
+      lv({ upgradeCost: 550, waveIncome: 175, tickIncome: 6, cooldown: 5, range: 0 }),
+      lv({ upgradeCost: 1000, waveIncome: 275, tickIncome: 9, cooldown: 5, range: 0 }),
+      lv({ upgradeCost: 1800, waveIncome: 400, tickIncome: 13, cooldown: 5, range: 0 }),
+    ],
+  },
 };
 
 export const UNIT_IDS = Object.keys(UNITS) as UnitId[];
 export const MAX_LEVEL = 5;
-export const SELL_REFUND = 0.7;
+/** Продажа возвращает ровно 50% вложенного. */
+export const SELL_REFUND = 0.5;
+/** Максимум башен на карте. */
+export const MAX_TOWERS_ON_MAP = 15;
+export const TARGET_MODES: TargetMode[] = ['first', 'last', 'closest', 'strongest'];
 export const LOADOUT_SLOTS = 5;
 export const STARTER_UNITS: UnitId[] = ['cameraman', 'speakerman'];
 
-/** Шансы Summon, % (сумма 100). */
+/** Порядок редкостей от самой частой к самой редкой. */
+export const RARITY_ORDER: Rarity[] = [
+  'basic',
+  'uncommon',
+  'rare',
+  'epic',
+  'legendary',
+  'mythic',
+  'godly',
+  'exclusive',
+];
+
+/** Шансы Basic Crate, % (сумма 100). */
 export const RARITY_CHANCE: Record<Rarity, number> = {
-  basic: 50,
-  rare: 30,
-  epic: 15,
-  mythic: 4,
-  godly: 1,
+  basic: 49.89,
+  uncommon: 30,
+  rare: 15,
+  epic: 4,
+  legendary: 1,
+  mythic: 0.1,
+  godly: 0.01,
+  exclusive: 0,
+};
+
+/** Шансы Mythic Crate, % (сумма 100). */
+export const MYTHIC_CRATE_CHANCE: Record<Rarity, number> = {
+  basic: 0,
+  uncommon: 0,
+  rare: 0,
+  epic: 61.1,
+  legendary: 30,
+  mythic: 8,
+  godly: 0.9,
+  exclusive: 0,
 };
 export const PITY_MYTHIC = 50;
 export const PITY_GODLY = 150;
@@ -187,4 +252,61 @@ export function totalInvested(id: UnitId, level: number): number {
   let sum = u.placeCost;
   for (let i = 1; i < level; i++) sum += u.levels[i].upgradeCost;
   return sum;
+}
+
+/** Слот табло Summon!: юнит, его редкость и шанс выпадения, %. */
+export interface SummonSlot {
+  unitId: UnitId;
+  rarity: Rarity;
+  chance: number;
+}
+
+export interface SummonStock {
+  basic: SummonSlot[];
+  mythic: SummonSlot[];
+  /** Секунд до следующей смены ассортимента. */
+  resetInSec: number;
+}
+
+/** Период смены ассортимента Summon, мс (30 минут). */
+export const SUMMON_RESET_MS = 1_800_000;
+
+/** Детерминированный 32-битный хеш пары чисел. */
+function hash32(a: number, b: number): number {
+  let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35);
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+/** Слоты крейта: по одному юниту на каждую редкость диапазона, выбор зависит только от периода. */
+function buildSlots(
+  period: number,
+  salt: number,
+  from: Rarity,
+  to: Rarity,
+  chances: Record<Rarity, number>,
+): SummonSlot[] {
+  const slots: SummonSlot[] = [];
+  const start = RARITY_ORDER.indexOf(from);
+  const end = RARITY_ORDER.indexOf(to);
+  for (let i = start; i <= end; i++) {
+    const rarity = RARITY_ORDER[i];
+    const pool = unitsByRarity(rarity);
+    if (pool.length === 0) continue;
+    const unitId = pool[hash32(period, salt * 16 + i) % pool.length];
+    slots.push({ unitId, rarity, chance: chances[rarity] });
+  }
+  return slots;
+}
+
+/** Ассортимент Summon! на момент nowMs (мс Unix-эпохи): одинаков для всех игроков в рамках 30-минутного периода. */
+export function getSummonStock(nowMs: number): SummonStock {
+  const period = Math.floor(nowMs / SUMMON_RESET_MS);
+  const into = nowMs - period * SUMMON_RESET_MS;
+  return {
+    basic: buildSlots(period, 1, 'basic', 'godly', RARITY_CHANCE),
+    mythic: buildSlots(period, 2, 'epic', 'godly', MYTHIC_CRATE_CHANCE),
+    resetInSec: Math.ceil((SUMMON_RESET_MS - into) / 1000),
+  };
 }
