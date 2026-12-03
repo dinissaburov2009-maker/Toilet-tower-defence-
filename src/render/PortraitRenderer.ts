@@ -24,10 +24,13 @@ const FOV = 26;
 
 const RARITY_COLOR: Record<Rarity, string> = {
   basic: '#9aa7b8',
+  uncommon: '#4fd36a',
   rare: '#3fa2ff',
   epic: '#b45cff',
+  legendary: '#ffd23d',
   mythic: '#ff4d5e',
   godly: '#ffc83d',
+  exclusive: '#ff3df0',
 };
 
 const cache = new Map<string, string>();

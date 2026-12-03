@@ -11,7 +11,7 @@ import type { MapId, Rarity } from '../core/types';
  *  - Центр: ступенчатый монумент с золотым кубком и кольцом.
  *  - Запад: сцена Summon (подмостки, неоновые ступени, сабвуферы, факелы) + большое табло
  *    с шансами редкостей (CanvasTexture) + светящийся круг входа.
- *  - Север: три платформы Matchmaking (Neon City, Endless-Skull, Reactor HQ) с гигантскими
+ *  - Север: три платформы Matchmaking (Toilet City, Endless-Skull, Cameraman HQ) с гигантскими
  *    наклонёнными билбордами и кабинками-кругами.
  *  - Восток: арки-порталы AFK World и Trading Plaza.
  *  - По периметру: кирпичные/деревянные здания с арочными бирюзовыми окнами и скатными крышами,
@@ -219,10 +219,13 @@ function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number,
 
 const RARITY_ROWS: Array<{ id: Rarity; name: string; color: string }> = [
   { id: 'basic', name: 'BASIC', color: '#b8c0cc' },
+  { id: 'uncommon', name: 'UNCOMMON', color: '#4fd36a' },
   { id: 'rare', name: 'RARE', color: '#4aa3ff' },
   { id: 'epic', name: 'EPIC', color: '#b35cff' },
+  { id: 'legendary', name: 'LEGENDARY', color: '#ffd23d' },
   { id: 'mythic', name: 'MYTHIC', color: '#ff5050' },
   { id: 'godly', name: 'GODLY', color: '#ffd24a' },
+  { id: 'exclusive', name: 'EXCLUSIVE', color: '#ff3df0' },
 ];
 
 /** Табло над сценой Summon: реальные шансы из RARITY_CHANCE. */
@@ -244,11 +247,15 @@ function summonBoardTexture(): THREE.CanvasTexture {
     }
     outlined(g, 'SUMMON!', w / 2, 62, 78, '#ffe35a');
     outlined(g, 'DROP CHANCES', w / 2, 120, 34, '#9ff3ff');
-    const rowH = 62;
-    for (let i = 0; i < RARITY_ROWS.length; i++) {
-      const r = RARITY_ROWS[i];
-      const y = 158 + i * (rowH + 8);
-      roundRect(g, 54, y, w - 108, rowH, 18);
+    // Exclusive (шанс 0 в обычном ящике) не рисуем — остальные 7 редкостей делят высоту табло поровну.
+    const rows = RARITY_ROWS.filter((r) => RARITY_CHANCE[r.id] > 0);
+    const gap = 6;
+    const rowH = Math.floor((h - 24 - 150 - gap * (rows.length - 1)) / rows.length);
+    const fs = Math.max(20, Math.floor(rowH * 0.62));
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const y = 150 + i * (rowH + gap);
+      roundRect(g, 54, y, w - 108, rowH, 14);
       g.fillStyle = 'rgba(8,4,32,0.72)';
       g.fill();
       g.lineWidth = 5;
@@ -256,10 +263,10 @@ function summonBoardTexture(): THREE.CanvasTexture {
       g.stroke();
       g.fillStyle = r.color;
       g.beginPath();
-      g.arc(96, y + rowH / 2, 15, 0, Math.PI * 2);
+      g.arc(96, y + rowH / 2, Math.min(15, rowH * 0.3), 0, Math.PI * 2);
       g.fill();
-      outlined(g, r.name, 128, y + rowH / 2 + 2, 40, r.color, 'left');
-      outlined(g, `${RARITY_CHANCE[r.id]}%`, w - 80, y + rowH / 2 + 2, 44, '#ffffff', 'right');
+      outlined(g, r.name, 128, y + rowH / 2 + 2, fs, r.color, 'left');
+      outlined(g, `${RARITY_CHANCE[r.id]}%`, w - 80, y + rowH / 2 + 2, fs + 2, '#ffffff', 'right');
     }
   }, 1.5);
 }
@@ -789,9 +796,9 @@ export function buildLobby(): BuiltLobby {
     title: string;
   }
   const spots: MatchSpot[] = [
-    { id: 'match_neon', x: -18, color: 0x25e6ff, css: '#25e6ff', mapId: 'neon_city', title: 'Neon City' },
+    { id: 'match_neon', x: -18, color: 0x25e6ff, css: '#25e6ff', mapId: 'toilet_city', title: 'Toilet City' },
     { id: 'match_endless', x: 0, color: 0xff2640, css: '#ff2f4d', title: 'Endless' },
-    { id: 'match_reactor', x: 18, color: 0xff9a2a, css: '#ff9a2a', mapId: 'reactor_hq', title: 'Cameraman HQ' },
+    { id: 'match_reactor', x: 18, color: 0xff9a2a, css: '#ff9a2a', mapId: 'cameraman_hq', title: 'Cameraman HQ' },
   ];
   const PZ = 26;
   for (const s of spots) {
@@ -826,7 +833,7 @@ export function buildLobby(): BuiltLobby {
 
     // гигантский наклонённый билборд позади кабинки
     const tex = s.mapId
-      ? mapBoardTexture(s.mapId, s.css, s.mapId === 'neon_city' ? 'NIGHT STREET DEFENSE' : 'REACTOR CORE SIEGE')
+      ? mapBoardTexture(s.mapId, s.css, s.mapId === 'toilet_city' ? 'TOILET CITY DEFENSE' : 'CAMERAMAN HQ SIEGE')
       : endlessBoardTexture();
     makeBoard(tex, 13, 6.5, s.x, 6.3, 34, Math.PI, 0.2, s.color);
     for (const px of [-5.5, 5.5]) {

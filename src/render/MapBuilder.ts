@@ -6,7 +6,7 @@ import type { ColliderBox } from './PlayerController';
 import type { LightingPreset } from './Engine';
 
 /**
- * MapBuilder — процедурные 3D-арены (Neon City Street, Cameraman Reactor HQ).
+ * MapBuilder — процедурные 3D-арены (Toilet City = Neon City Street, Cameraman HQ = Reactor HQ).
  * Дорога строится по MapDef.path, зоны blocked получают реальные объекты
  * (ворота, плаза, киоск, реакторы, канал). Всё статическое сливается в
  * минимум мешей; анимируются только порталы, кристаллы базы и огни.
@@ -816,7 +816,7 @@ export function buildMap(id: MapId): BuiltMap {
   let lighting: LightingPreset = 'day';
   let spawn = { x: 4.5, z: 15.5, heading: Math.PI };
 
-  if (id === 'neon_city') {
+  if (id === 'toilet_city') {
     buildNeonCity(bd, def);
     background = 0xffb27a;
     lighting = 'sunset';

@@ -91,7 +91,7 @@ export class TowerRenderer {
    * Призрак установки: полупрозрачная модель + кольцо радиуса.
    * valid=true — зелёный, false — красный. unitId=null — скрыть.
    */
-  setGhost(unitId: UnitId | null, x: number, z: number, valid: boolean): void {
+  setGhost(unitId: UnitId | null, x: number, z: number, valid: boolean, rotation = 0): void {
     if (!unitId) {
       this.hideGhost();
       return;
@@ -116,6 +116,7 @@ export class TowerRenderer {
       if (m.isMesh && m.material !== mat) m.material = mat;
     });
     rig.root.position.set(x, 0, z);
+    rig.yaw.rotation.y = rotation;
     const col = valid ? GHOST_OK : GHOST_BAD;
     this.rangeFillMat.color.setHex(col);
     this.rangeLineMat.color.setHex(col);

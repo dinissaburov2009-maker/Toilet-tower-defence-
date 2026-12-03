@@ -278,7 +278,7 @@ function gun(c: Ctx, x: number, y: number, z: number, len: number, glow: number,
   c.recoil(s.g, recoil);
 }
 
-// ───────────── 8 юнитов ─────────────
+// ───────────── 10 юнитов ─────────────
 type Builder = (c: Ctx) => void;
 
 const cameraman: Builder = (c) => {
@@ -520,6 +520,94 @@ const titanCameraman: Builder = (c) => {
   }
 };
 
+const tvWoman: Builder = (c) => {
+  const L = c.level;
+  humanoid(c, { suit: 0x2a1f4d, trim: 0xb45cff, arms: L >= 4 ? 'both' : 'right', coat: true });
+  tvHead(c, 0xff9d3d, 1.02, 2.2);
+  // антенны-«заколки» и гипно-проектор над экраном
+  for (const sx of [-1, 1]) {
+    c.body.add(cyl(0.03, 0.03, 0.42, 6), M_METAL, sx * 0.34, 2.72, -0.08, 0, 0, sx * 0.3);
+    c.body.add(sph(0.06, 6, 4), glowMat(0xb45cff, 3.4), sx * 0.4, 2.92, -0.08);
+  }
+  const lens = c.sub(0, 2.2, 0.36);
+  lens.b.add(tor(0.3 + L * 0.015, 0.03, 24), glowMat(0xff9d3d, 3.4), 0, 0, 0.02);
+  lens.b.add(cyl(0.12, 0.2, 0.2, 14), M_METAL, 0, 0, 0.12, HP);
+  lens.b.add(sph(0.08, 8, 6), glowMat(0xffe08a, 4), 0, 0, 0.26);
+  c.spin(lens.g, 2, 1.6 + L * 0.5);
+  c.pulse(lens.g, 0.06, 4, 0, true);
+  // пояс с кристаллами
+  c.body.add(box(0.98, 0.1, 0.56), glowMat(0xb45cff, 2.2), 0, 0.98, 0);
+  for (const sx of [-1, 1]) c.body.add(oct(0.09), glowMat(0xb45cff, 3.2), sx * 0.34, 0.98, 0.3);
+  if (L >= 2) for (const sx of [-1, 1]) c.body.add(box(0.3, 0.2, 0.42), M_STEEL, sx * 0.62, 1.98, 0);
+  if (L >= 3) {
+    const wing = (sx: number): void => {
+      const w = c.sub(sx * 0.62, 1.7, -0.45);
+      w.b.add(box(0.06, 0.9, 0.3), glowMat(0xb45cff, 2.8), 0, 0.1, 0, 0, 0, sx * 0.35);
+      w.b.add(box(0.06, 0.6, 0.22), glowMat(0xff9d3d, 2.8), sx * 0.14, -0.3, 0, 0, 0, sx * 0.55);
+    };
+    wing(-1);
+    wing(1);
+  }
+  if (L >= 4) halo(c, 1.5, 0.95, 0xff9d3d, -1.4, 4);
+  if (L >= 5) {
+    const cr = c.part(oct(0.22), glowMat(0xffc83d, 4), 0, 3.1, 0);
+    c.spin(cr, 1, 2.4);
+    c.pulse(cr, 0.12, 3);
+    halo(c, 2.2, 0.7, 0xff3df0, 2.2, 3);
+  }
+};
+
+const pumpkinFarmer: Builder = (c) => {
+  const L = c.level;
+  const wood = stdMat(0x3b2a1c, 0.15, 0.8);
+  const soil = stdMat(0x24160e, 0.1, 0.9);
+  const orange = stdMat(0xe8731a, 0.1, 0.6);
+  // грядка-ящик
+  c.body.add(box(1.5, 0.3, 1.1), wood, 0, 0.3, 0);
+  c.body.add(box(1.36, 0.1, 0.96), soil, 0, 0.5, 0);
+  for (const sx of [-1, 1]) c.body.add(box(0.1, 0.42, 1.2), M_DARK, sx * 0.78, 0.36, 0);
+  // тыквы: больше с уровнем
+  const spots: Array<[number, number, number]> = [
+    [-0.4, 0.78, 0.1],
+    [0.38, 0.74, -0.1],
+    [0, 0.72, 0.32],
+    [-0.15, 0.7, -0.3],
+    [0.45, 0.7, 0.3],
+  ];
+  const count = Math.min(spots.length, 2 + L);
+  for (let i = 0; i < count; i++) {
+    const [x, y, z] = spots[i];
+    const k = 0.9 + (i % 2) * 0.2;
+    const pk = c.part(sph(0.3 * k, 12, 8), orange, x, y, z);
+    pk.scale.set(1, 0.82, 1);
+    c.pulse(pk, 0.025, 2 + i * 0.4, i);
+    c.body.add(box(0.06, 0.14, 0.06), stdMat(0x3a7a2a, 0.1, 0.7), x, y + 0.26 * k, z);
+  }
+  // пугало-фермер: столб, перекладина, голова-тыква, шляпа
+  c.body.add(cyl(0.05, 0.05, 1.6, 8), wood, 0, 1.3, -0.45);
+  c.body.add(box(1.1, 0.07, 0.07), wood, 0, 1.55, -0.45);
+  c.body.add(box(0.5, 0.55, 0.22), stdMat(0x5a3a22, 0.1, 0.8), 0, 1.3, -0.45);
+  const head = c.part(sph(0.28, 12, 8), orange, 0, 1.95, -0.45);
+  c.pulse(head, 0.03, 2.6);
+  c.body.add(box(0.1, 0.1, 0.04), glowMat(0xffd23d, 3.4), -0.1, 1.98, -0.18);
+  c.body.add(box(0.1, 0.1, 0.04), glowMat(0xffd23d, 3.4), 0.1, 1.98, -0.18);
+  c.body.add(cyl(0.34, 0.34, 0.05, 14), M_DARK, 0, 2.2, -0.45);
+  c.body.add(cyl(0.18, 0.2, 0.28, 12), M_DARK, 0, 2.36, -0.45);
+  // фонарь и приносимые монеты (визуальный индикатор дохода)
+  const lamp = c.sub(0.62, 1.4, -0.45);
+  lamp.b.add(cyl(0.02, 0.02, 0.5, 6), M_METAL, 0, 0.25, 0);
+  lamp.b.add(sph(0.12, 8, 6), glowMat(0xff8a2a, 3.6), 0, -0.05, 0);
+  c.pulse(lamp.g, 0.1, 3.2);
+  if (L >= 2) halo(c, 0.95, 0.95, 0xffc83d, 1.2, 3);
+  if (L >= 3) for (const sx of [-1, 1]) c.body.add(cyl(0.06, 0.06, 0.9, 8), wood, sx * 0.9, 0.55, 0.5);
+  if (L >= 4) {
+    const coin = c.sub(0, 2.9, -0.45);
+    coin.b.add(cyl(0.2, 0.2, 0.05, 16), glowMat(0xffc83d, 3.6), 0, 0, 0, HP);
+    c.spin(coin.g, 1, 2);
+  }
+  if (L >= 5) halo(c, 1.8, 1.15, 0xff8a2a, -1.8, 5);
+};
+
 const BUILDERS: Record<UnitId, Builder> = {
   cameraman,
   speakerman,
@@ -529,6 +617,8 @@ const BUILDERS: Record<UnitId, Builder> = {
   scientist,
   titan_speakerman: titanSpeakerman,
   titan_cameraman: titanCameraman,
+  tv_woman: tvWoman,
+  pumpkin_farmer: pumpkinFarmer,
 };
 
 /** Собирает модель башни заданного уровня (1..5). Геометрии уникальны — dispose() у рига. */
