@@ -30,17 +30,17 @@ const svgp = { fill: 'none', stroke: IK, strokeWidth: 3, strokeLinejoin: 'round'
 function IcMusic() {
   return (
     <svg viewBox="0 0 40 40" className="sx-ico" aria-hidden="true">
-      <circle cx="20" cy="20" r="14" fill="#1f6fdc" {...svgp} />
+      <circle cx="20" cy="20" r="14" {...svgp} fill="#1f6fdc" />
       <path d="M16 27V14l9-2v12" {...svgp} stroke="#fff" strokeWidth="3.4" />
-      <circle cx="14" cy="27" r="3" fill="#fff" {...svgp} />
-      <circle cx="23" cy="24" r="3" fill="#fff" {...svgp} />
+      <circle cx="14" cy="27" r="3" {...svgp} fill="#fff" />
+      <circle cx="23" cy="24" r="3" {...svgp} fill="#fff" />
     </svg>
   );
 }
 function IcSound() {
   return (
     <svg viewBox="0 0 40 40" className="sx-ico" aria-hidden="true">
-      <path d="M5 16h7l9-8v24l-9-8H5z" fill="#fff" {...svgp} />
+      <path d="M5 16h7l9-8v24l-9-8H5z" {...svgp} fill="#fff" />
       <path d="M27 14c3 3 3 9 0 12M32 10c5 6 5 14 0 20" {...svgp} stroke="#fff" strokeWidth="3.4" />
     </svg>
   );
@@ -48,16 +48,16 @@ function IcSound() {
 function IcGraphics() {
   return (
     <svg viewBox="0 0 40 40" className="sx-ico" aria-hidden="true">
-      <rect x="5" y="7" width="30" height="26" rx="4" fill="#7fd4ff" {...svgp} />
-      <path d="M7 29l9-10 7 7 4-4 8 8" fill="#2fbf4a" {...svgp} />
-      <circle cx="26" cy="15" r="3.4" fill="#ffd54a" {...svgp} strokeWidth="2.4" />
+      <rect x="5" y="7" width="30" height="26" rx="4" {...svgp} fill="#7fd4ff" />
+      <path d="M7 29l9-10 7 7 4-4 8 8" {...svgp} fill="#2fbf4a" />
+      <circle cx="26" cy="15" r="3.4" {...svgp} fill="#ffd54a" strokeWidth="2.4" />
     </svg>
   );
 }
 function IcFps() {
   return (
     <svg viewBox="0 0 40 40" className="sx-ico" aria-hidden="true">
-      <path d="M6 30a14 14 0 1 1 28 0z" fill="#fff" {...svgp} />
+      <path d="M6 30a14 14 0 1 1 28 0z" {...svgp} fill="#fff" />
       <path d="M20 30l7-11" {...svgp} stroke="#e0262a" strokeWidth="3.6" />
       <circle cx="20" cy="30" r="3" fill="#0a0a1a" />
     </svg>
@@ -66,7 +66,7 @@ function IcFps() {
 function IcConsole() {
   return (
     <svg viewBox="0 0 40 40" className="sx-ico" aria-hidden="true">
-      <rect x="4" y="7" width="32" height="26" rx="4" fill="#23283d" {...svgp} />
+      <rect x="4" y="7" width="32" height="26" rx="4" {...svgp} fill="#23283d" />
       <path d="M10 16l6 5-6 5M19 27h10" {...svgp} stroke="#5fe06a" strokeWidth="3.4" />
     </svg>
   );
@@ -74,7 +74,7 @@ function IcConsole() {
 function IcAdmin() {
   return (
     <svg viewBox="0 0 40 40" className="sx-ico" aria-hidden="true">
-      <path d="M20 4l13 5v10c0 9-6 15-13 18C13 34 7 28 7 19V9z" fill="#c68bff" {...svgp} />
+      <path d="M20 4l13 5v10c0 9-6 15-13 18C13 34 7 28 7 19V9z" {...svgp} fill="#c68bff" />
       <path d="M14 20l5 5 8-10" {...svgp} stroke="#fff" strokeWidth="3.6" />
     </svg>
   );
@@ -82,7 +82,7 @@ function IcAdmin() {
 function IcReset() {
   return (
     <svg viewBox="0 0 40 40" className="sx-ico" aria-hidden="true">
-      <path d="M9 12h22l-2 22H11z" fill="#fff" {...svgp} />
+      <path d="M9 12h22l-2 22H11z" {...svgp} fill="#fff" />
       <path d="M6 12h28M15 12V7h10v5M16 18v11M24 18v11" {...svgp} />
     </svg>
   );
