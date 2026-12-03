@@ -1,8 +1,16 @@
 /** Чистые типы ядра. Никаких импортов three/react/DOM. */
 
-export type Rarity = 'basic' | 'rare' | 'epic' | 'mythic' | 'godly';
-export type TargetMode = 'first' | 'last' | 'strongest' | 'closest';
-export type Difficulty = 'easy' | 'normal' | 'nightmare' | 'endless';
+export type Rarity =
+  | 'basic'
+  | 'uncommon'
+  | 'rare'
+  | 'epic'
+  | 'legendary'
+  | 'mythic'
+  | 'godly'
+  | 'exclusive';
+export type Difficulty = 'easy' | 'normal' | 'hard' | 'insane' | 'nightmare' | 'endless';
+export type TargetMode = 'first' | 'last' | 'closest' | 'strongest';
 
 export type UnitId =
   | 'cameraman'
@@ -12,10 +20,12 @@ export type UnitId =
   | 'rocket_cameraman'
   | 'scientist'
   | 'titan_speakerman'
-  | 'titan_cameraman';
+  | 'titan_cameraman'
+  | 'tv_woman'
+  | 'pumpkin_farmer';
 
 export type EnemyId = 'basic' | 'glitch' | 'armored' | 'medic' | 'stun' | 'giant' | 'gman';
-export type MapId = 'neon_city' | 'reactor_hq';
+export type MapId = 'cameraman_hq' | 'toilet_city';
 
 export interface Vec2 {
   x: number;
@@ -137,6 +147,9 @@ export interface DifficultyDef {
   startCash: number;
   baseHp: number;
   rewardMul: number;
+  /** Награда за победу: монеты и гемы (мета-валюта). */
+  winCoins: number;
+  winGems: number;
 }
 
 export interface MapDef {
