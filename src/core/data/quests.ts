@@ -1,6 +1,7 @@
 /** Квесты (чистые данные, без импортов three/react/DOM). Прогресс считается из статистики профиля. */
 
-export type QuestStat = 'kills' | 'waves' | 'wins' | 'summons' | 'endless' | 'units';
+export type QuestStat = 'kills' | 'waves' | 'wins' | 'summons' | 'endless' | 'units' | 'placed' | 'insaneWins';
+export type QuestPeriod = 'daily' | 'weekly';
 export type BoosterKind = 'coins' | 'luck';
 
 export interface QuestReward {
@@ -14,6 +15,7 @@ export interface QuestReward {
 export interface QuestDef {
   id: string;
   title: string;
+  period: QuestPeriod;
   stat: QuestStat;
   target: number;
   reward: QuestReward;
@@ -29,25 +31,20 @@ export interface QuestInput {
   endless: number;
   /** Сколько разных юнитов открыто. */
   units: number;
+  /** Установлено юнитов. */
+  placed: number;
+  /** Победы на Insane и Nightmare. */
+  insaneWins: number;
 }
 
 export const QUESTS: QuestDef[] = [
-  { id: 'kills_50', title: 'Убей 50 туалетов', stat: 'kills', target: 50, reward: { coins: 300, xp: 10 } },
-  { id: 'kills_250', title: 'Убей 250 туалетов', stat: 'kills', target: 250, reward: { gems: 40, xp: 25 } },
-  { id: 'kills_1000', title: 'Убей 1000 туалетов', stat: 'kills', target: 1000, reward: { gems: 120, xp: 60, booster: { kind: 'luck', count: 1 } } },
-  { id: 'waves_10', title: 'Пройди 10 волн', stat: 'waves', target: 10, reward: { coins: 250, xp: 10 } },
-  { id: 'waves_50', title: 'Пройди 50 волн', stat: 'waves', target: 50, reward: { gems: 50, xp: 30 } },
-  { id: 'waves_150', title: 'Пройди 150 волн', stat: 'waves', target: 150, reward: { gems: 150, xp: 70, booster: { kind: 'coins', count: 2 } } },
-  { id: 'wins_1', title: 'Выиграй первый матч', stat: 'wins', target: 1, reward: { coins: 400, xp: 15 } },
-  { id: 'wins_5', title: 'Выиграй 5 матчей', stat: 'wins', target: 5, reward: { gems: 80, xp: 40 } },
-  { id: 'wins_15', title: 'Выиграй 15 матчей', stat: 'wins', target: 15, reward: { gems: 200, xp: 90, booster: { kind: 'luck', count: 2 } } },
-  { id: 'summons_5', title: 'Сделай 5 призывов', stat: 'summons', target: 5, reward: { coins: 200, xp: 8 } },
-  { id: 'summons_25', title: 'Сделай 25 призывов', stat: 'summons', target: 25, reward: { gems: 60, xp: 30 } },
-  { id: 'summons_100', title: 'Сделай 100 призывов', stat: 'summons', target: 100, reward: { gems: 200, xp: 80, booster: { kind: 'luck', count: 2 } } },
-  { id: 'endless_15', title: 'Дойди до 15 волны в Endless', stat: 'endless', target: 15, reward: { gems: 70, xp: 35 } },
-  { id: 'endless_30', title: 'Дойди до 30 волны в Endless', stat: 'endless', target: 30, reward: { gems: 180, xp: 80, booster: { kind: 'coins', count: 3 } } },
-  { id: 'units_5', title: 'Собери 5 разных юнитов', stat: 'units', target: 5, reward: { coins: 600, xp: 25 } },
-  { id: 'units_8', title: 'Собери всех юнитов', stat: 'units', target: 8, reward: { gems: 250, xp: 100 } },
+  { id: 'daily_kills', title: 'Убей 500 туалетов', period: 'daily', stat: 'kills', target: 500, reward: { gems: 5 } },
+  { id: 'daily_waves', title: 'Пройди 100 волн', period: 'daily', stat: 'waves', target: 100, reward: { gems: 5 } },
+  { id: 'daily_wins', title: 'Выиграй 3 матча', period: 'daily', stat: 'wins', target: 3, reward: { gems: 5 } },
+  { id: 'weekly_kills', title: 'Убей 5000 туалетов', period: 'weekly', stat: 'kills', target: 5000, reward: { gems: 20 } },
+  { id: 'weekly_waves', title: 'Пройди 500 волн', period: 'weekly', stat: 'waves', target: 500, reward: { gems: 20 } },
+  { id: 'weekly_insane_wins', title: 'Выиграй матч на Insane или Nightmare', period: 'weekly', stat: 'insaneWins', target: 1, reward: { gems: 20 } },
+  { id: 'weekly_placed', title: 'Установи 125 юнитов', period: 'weekly', stat: 'placed', target: 125, reward: { gems: 20 } },
 ];
 
 export const questValue = (stat: QuestStat, input: QuestInput): number => {
@@ -64,9 +61,15 @@ export const questValue = (stat: QuestStat, input: QuestInput): number => {
       return input.endless;
     case 'units':
       return input.units;
+    case 'placed':
+      return input.placed;
+    case 'insaneWins':
+      return input.insaneWins;
   }
 };
 
 export const isQuestDone = (q: QuestDef, input: QuestInput): boolean => questValue(q.stat, input) >= q.target;
+
+export const questsByPeriod = (period: QuestPeriod): QuestDef[] => QUESTS.filter((q) => q.period === period);
 
 export const QUEST_IDS: string[] = QUESTS.map((q) => q.id);
