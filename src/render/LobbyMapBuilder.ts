@@ -120,29 +120,38 @@ const cyl = (rt: number, rb: number, h: number, seg = 16) => new THREE.CylinderG
 
 // ───────────────────────── текстуры ─────────────────────────
 
-/** Брусчатка «ёлочкой»: кирпичики 2×1 (1.0 × 0.5 ед. мира при k = 1/8), тёмные швы, лёгкий разброс тона. */
-function pavingTexture(hue: number, sat: number, light: number, repX: number, repY: number): THREE.CanvasTexture {
+/**
+ * Размер повтора текстуры брусчатки в мире: 16 клеток по 1/3 ед. Кирпич 2×1 клетки = 0.67 × 0.33 ед.
+ * (этап 3: плитка в 1.5 раза мельче прежней, как в оригинале ≈ 0.3 роста по длинной стороне).
+ * Плотность k = 3/16 плитки-периода на единицу длины.
+ */
+const PAVE_K = 3 / 16;
+
+/**
+ * Брусчатка «ёлочкой»: кирпичики 2×1, серо-фиолетовый тон, мягкие швы (seamLight — яркость шва, %),
+ * разброс яркости плиток ±8%. Текстура бесшовная (копии кирпичей со сдвигом на 16 клеток).
+ */
+function pavingTexture(hue: number, sat: number, light: number, repX: number, repY: number, seamLight = light - 13): THREE.CanvasTexture {
   const cv = document.createElement('canvas');
   cv.width = 256;
   cv.height = 256;
   const g = cv.getContext('2d');
   if (g) {
     const U = 16;
-    g.fillStyle = `hsl(${hue}, ${sat}%, ${Math.max(8, light - 24)}%)`;
+    g.fillStyle = `hsl(${hue + 4}, ${Math.max(6, sat - 3)}%, ${seamLight}%)`;
     g.fillRect(0, 0, 256, 256);
-    /** Кирпич с копиями со сдвигом на 16 клеток, чтобы текстура бесшовно повторялась. */
     const brick = (i: number, j: number, w: number, h: number, seed: number): void => {
-      const l = light - 5 + hash(seed) * 11;
-      const hh = hue + (hash(seed + 3) - 0.5) * 6;
+      const l = light * (0.92 + hash(seed) * 0.16);
+      const hh = hue + (hash(seed + 3) - 0.5) * 8;
       for (const ox of [0, -16]) {
         for (const oy of [0, -16]) {
           const x = (i + ox) * U + 1;
           const y = (j + oy) * U + 1;
           g.fillStyle = `hsl(${hh}, ${sat}%, ${l}%)`;
           g.fillRect(x, y, w * U - 2, h * U - 2);
-          g.fillStyle = 'rgba(255,255,255,0.06)';
+          g.fillStyle = 'rgba(255,255,255,0.05)';
           g.fillRect(x, y, w * U - 2, 2);
-          g.fillStyle = 'rgba(0,0,0,0.07)';
+          g.fillStyle = 'rgba(0,0,0,0.05)';
           g.fillRect(x, y + h * U - 4, w * U - 2, 2);
         }
       }
@@ -154,8 +163,8 @@ function pavingTexture(hue: number, sat: number, light: number, repX: number, re
         else if (s === 2) brick(i, j, 1, 2, i * 17 + j * 5 + 2);
       }
     }
-    for (let i = 0; i < 160; i++) {
-      g.fillStyle = `rgba(255,255,255,${0.03 + hash(i + 5) * 0.04})`;
+    for (let i = 0; i < 120; i++) {
+      g.fillStyle = `rgba(255,255,255,${0.02 + hash(i + 5) * 0.03})`;
       g.fillRect(hash(i * 3 + 1) * 254, hash(i * 7 + 2) * 254, 2, 2);
     }
   }
@@ -168,25 +177,31 @@ function pavingTexture(hue: number, sat: number, light: number, repX: number, re
   return tex;
 }
 
-/** Асфальт улицы: тёмный шум, тонкие светлые полосы по краям и короткий пунктир по центру (вдоль U). */
+/**
+ * Асфальт улицы (этап 3, по кадрам оригинала 0:14 и 0:30): сине-серый, мягкий шум; по краям дороги две широкие
+ * светлые полосы без белого, по центру короткий светлый пунктир (вдоль U).
+ */
 function asphaltTexture(repX: number): THREE.CanvasTexture {
   const cv = document.createElement('canvas');
   cv.width = 256;
   cv.height = 256;
   const g = cv.getContext('2d');
   if (g) {
-    g.fillStyle = 'hsl(232, 17%, 28%)';
+    g.fillStyle = 'hsl(231, 16%, 36%)';
     g.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 420; i++) {
-      const l = 24 + hash(i + 5) * 22;
-      g.fillStyle = `hsla(232, 14%, ${l}%, 0.35)`;
+    for (let i = 0; i < 380; i++) {
+      const l = 32 + hash(i + 5) * 10;
+      g.fillStyle = `hsla(231, 14%, ${l}%, 0.3)`;
       g.fillRect(hash(i + 1) * 256, hash(i + 77) * 256, 2 + hash(i + 9) * 3, 2);
     }
-    g.fillStyle = 'rgba(196, 202, 235, 0.75)';
-    g.fillRect(0, 12, 256, 4);
-    g.fillRect(0, 240, 256, 4);
-    g.fillRect(0, 126, 64, 4);
-    g.fillRect(128, 126, 64, 4);
+    g.fillStyle = 'hsl(232, 18%, 56%)';
+    g.fillRect(0, 8, 256, 7);
+    g.fillRect(0, 20, 256, 5);
+    g.fillRect(0, 241, 256, 7);
+    g.fillRect(0, 231, 256, 5);
+    g.fillStyle = 'hsl(232, 18%, 58%)';
+    g.fillRect(0, 124, 64, 7);
+    g.fillRect(128, 124, 64, 7);
   }
   const tex = new THREE.CanvasTexture(cv);
   tex.wrapS = THREE.RepeatWrapping;
@@ -1093,14 +1108,14 @@ export function buildLobby(): BuiltLobby {
   const whiteTile = stdMat(0xe9e7f2, 0, 0.7);
   const windowGlass = glowMat(0x52d3e0, 0.3);
 
-  const walkMat = texMat(pavingTexture(224, 22, 56, 1, 1)); // тротуары, k = 1/8
-  const terraceMat = texMat(pavingTexture(228, 12, 66, 1, 1)); // терраса, k = 1/8
+  const walkMat = texMat(pavingTexture(229, 20, 56, 1, 1), 0.9); // тротуары, k = PAVE_K
+  const terraceMat = texMat(pavingTexture(232, 20, 70, 1, 1, 58), 0.9); // терраса (светлее), k = PAVE_K
   const bedGrassMat = texMat(grassTexture('#3fd23a', 1), 1); // клумбы, k = 1/4
 
   // ───── земля ─────
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(AREA_X, AREA_Z),
-    texMat(pavingTexture(222, 20, 54, AREA_X / 8, AREA_Z / 8)),
+    texMat(pavingTexture(229, 20, 54, AREA_X * PAVE_K, AREA_Z * PAVE_K), 0.9),
   );
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
@@ -1111,7 +1126,7 @@ export function buildLobby(): BuiltLobby {
   const plazaD = PLAZA_Z * 2;
   const plaza = new THREE.Mesh(
     new THREE.PlaneGeometry(plazaW, plazaD),
-    texMat(pavingTexture(224, 16, 58, plazaW / 8, plazaD / 8)),
+    texMat(pavingTexture(231, 17, 58, plazaW * PAVE_K, plazaD * PAVE_K), 0.9),
   );
   plaza.rotation.x = -Math.PI / 2;
   plaza.position.set((PLAZA_X0 + PLAZA_X1) / 2, 0.015, 0);
@@ -1145,25 +1160,31 @@ export function buildLobby(): BuiltLobby {
   stat.add(box(t, 0.35, AREA_Z), curb, HALF_X + t / 2, 0.175, 0);
 
   // внешние тротуары за улицами (под кабинки карт и здания), ступень 0.18 берётся шагом
-  tblock(-50, 50, STREET_OUT, 39, 0, 0.18, walkMat, 1 / 8);
-  tblock(-50, 50, -39, -STREET_OUT, 0, 0.18, walkMat, 1 / 8);
+  tblock(-50, 50, STREET_OUT, 39, 0, 0.18, walkMat, PAVE_K);
+  tblock(-50, 50, -39, -STREET_OUT, 0, 0.18, walkMat, PAVE_K);
 
+  // бордюр: шире и выше прежнего (этап 3)
+  const CURB_W = 0.65;
+  const CURB_TOP = 0.36;
   // внутренние бордюры между площадью и улицами (Z = ±15.5)
-  tblock(RAMP_X0, WALL_X0, PLAZA_Z, STREET_IN, 0, 0.18, walkMat, 1 / 8);
-  tblock(RAMP_X0, WALL_X0, -STREET_IN, -PLAZA_Z, 0, 0.18, walkMat, 1 / 8);
-  block(RAMP_X0, WALL_X0, STREET_IN - 0.4, STREET_IN, 0.18, 0.3, curb, false);
-  block(RAMP_X0, WALL_X0, -STREET_IN, -STREET_IN + 0.4, 0.18, 0.3, curb, false);
+  tblock(RAMP_X0, WALL_X0, PLAZA_Z, STREET_IN, 0, 0.18, walkMat, PAVE_K);
+  tblock(RAMP_X0, WALL_X0, -STREET_IN, -PLAZA_Z, 0, 0.18, walkMat, PAVE_K);
+  block(RAMP_X0, WALL_X0, STREET_IN - CURB_W, STREET_IN, 0.18, CURB_TOP, curb, false);
+  block(RAMP_X0, WALL_X0, -STREET_IN, -STREET_IN + CURB_W, 0.18, CURB_TOP, curb, false);
   // тонкий светлый бордюр и со стороны внешнего тротуара
-  block(RAMP_X0, WALL_X0, STREET_OUT, STREET_OUT + 0.4, 0.18, 0.3, curb, false);
-  block(RAMP_X0, WALL_X0, -STREET_OUT - 0.4, -STREET_OUT, 0.18, 0.3, curb, false);
+  block(RAMP_X0, WALL_X0, STREET_OUT, STREET_OUT + CURB_W, 0.18, CURB_TOP, curb, false);
+  block(RAMP_X0, WALL_X0, -STREET_OUT - CURB_W, -STREET_OUT, 0.18, CURB_TOP, curb, false);
 
   // ───── жёлтые столбики вдоль бордюров (InstancedMesh + коллайдеры) ─────
   const bollardXs: number[] = [];
   for (let x = -39; x <= 36; x += 3) bollardXs.push(x);
-  const bollardZ = STREET_IN - 0.9;
+  const bollardZ = STREET_IN - 1.0;
+  // этап 3: толще (r 0.22) и выше (≈1.8 ед. ≈ 0.75 роста по кадру оригинала 0:04), оливковый тон
+  const BOLLARD_R = 0.22;
+  const BOLLARD_H = 1.8;
   const bollardMesh = new THREE.InstancedMesh(
-    new THREE.CapsuleGeometry(0.13, 0.89, 4, 12),
-    stdMat(0x9a9a2e, 0.1, 0.65),
+    new THREE.CapsuleGeometry(BOLLARD_R, BOLLARD_H - BOLLARD_R * 2, 4, 14),
+    stdMat(0x918c36, 0.05, 0.8),
     bollardXs.length * 2,
   );
 
@@ -1265,8 +1286,8 @@ export function buildLobby(): BuiltLobby {
   crateStack(26.5, -3, 1);
 
   // ───── терраса и монумент ─────
-  tblock(MON_X - 13, MON_X + 13, -11, 11, 0, 0.25, terraceMat, 1 / 8);
-  tblock(MON_X - 10.5, MON_X + 10.5, -8.5, 8.5, 0, 0.5, terraceMat, 1 / 8);
+  tblock(MON_X - 13, MON_X + 13, -11, 11, 0, 0.25, terraceMat, PAVE_K);
+  tblock(MON_X - 10.5, MON_X + 10.5, -8.5, 8.5, 0, 0.5, terraceMat, PAVE_K);
   // тёмная каменная рамка вокруг постамента; остальная площадка — чистая брусчатка без плит-заглушек
   const ringO = 4.4;
   const ringT = 0.5;
@@ -2284,8 +2305,8 @@ export function buildLobby(): BuiltLobby {
   for (const sz of [-1, 1]) {
     for (const bx of bollardXs) {
       const bz = sz * bollardZ;
-      bollardMesh.setMatrixAt(bn++, m.compose(p.set(bx, 0.18 + 0.575, bz), q, sc));
-      addCollider(bx, bz, 0.4, 0.4, 0, 1.6);
+      bollardMesh.setMatrixAt(bn++, m.compose(p.set(bx, 0.18 + BOLLARD_H / 2, bz), q, sc));
+      addCollider(bx, bz, BOLLARD_R * 2 + 0.06, BOLLARD_R * 2 + 0.06, 0, BOLLARD_H + 0.18);
     }
   }
   bollardMesh.castShadow = true;

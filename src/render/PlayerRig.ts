@@ -9,6 +9,8 @@ import { GeoBatch, disposeGeometries, glowMat, stdMat } from './GeoBatch';
  *
  * Анимации (процедурные, Zero-GC): Idle, Walk/Run, Jump/Fall.
  * Рост аватара ≈ 2.4 единицы мира (общий масштаб риг-группы RIG_SCALE = 1.2).
+ * Этап 2 (1:1): общий рост НЕ менялся (камера и мир подгоняются под него), конечности тоньше,
+ * ноги длиннее, голова меньше — силуэт ближе к R15.
  */
 
 const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
@@ -27,7 +29,7 @@ const PACK = 0x23232b;
 /** Общий масштаб модели: более крупный и плотный Roblox R15-силуэт. */
 const RIG_SCALE = 1.2;
 
-const HIP_Y = 0.8;
+const HIP_Y = 0.89; // ноги длиннее (R15), общий рост прежний
 const SHOULDER_Y = 0.62; // относительно body-группы
 
 export class PlayerRig {
@@ -61,14 +63,14 @@ export class PlayerRig {
     this.body.add(this.armL);
     this.body.add(this.armR);
 
-    this.legL.position.set(-0.17, HIP_Y, 0);
-    this.legR.position.set(0.17, HIP_Y, 0);
-    // плечи чуть шире, торс плотнее, голова-кепка крупнее (scale.y торса анимируется в update — трогаем только X)
-    this.armL.position.set(-0.5, SHOULDER_Y, 0);
-    this.armR.position.set(0.5, SHOULDER_Y, 0);
+    this.legL.position.set(-0.125, HIP_Y, 0);
+    this.legR.position.set(0.125, HIP_Y, 0);
+    // тонкие руки у края торса, голова меньше (scale.y торса анимируется в update — трогаем только X)
+    this.armL.position.set(-0.48, SHOULDER_Y, 0);
+    this.armR.position.set(0.48, SHOULDER_Y, 0);
     this.head.position.set(0, 0.7, 0);
-    this.torso.scale.x = 1.08;
-    this.head.scale.setScalar(1.1);
+    this.torso.scale.x = 1.0;
+    this.head.scale.setScalar(0.95);
 
     this.buildTorso();
     this.buildHead();
@@ -156,13 +158,13 @@ export class PlayerRig {
     const dark = stdMat(JACKET_DARK, 0.1, 0.6);
     const skin = stdMat(SKIN, 0, 0.7);
     // плечо у точки вращения, рука вниз по -Y
-    b.add(box(0.24, 0.5, 0.26), sleeve, 0, -0.22, 0);
-    b.add(box(0.26, 0.08, 0.28), dark, 0, -0.44, 0);
-    b.add(box(0.2, 0.18, 0.22), skin, 0, -0.57, 0);
+    b.add(box(0.17, 0.5, 0.19), sleeve, 0, -0.22, 0);
+    b.add(box(0.19, 0.07, 0.21), dark, 0, -0.44, 0);
+    b.add(box(0.15, 0.17, 0.17), skin, 0, -0.57, 0);
     // шарнир плеча
-    b.add(cyl(0.13, 0.13, 0.27, 10), dark, 0, 0, 0, 0, 0, Math.PI / 2);
+    b.add(cyl(0.095, 0.095, 0.19, 10), dark, 0, 0, 0, 0, 0, Math.PI / 2);
     // белая полоса на рукаве
-    b.add(box(0.26, 0.04, 0.28), stdMat(WHITE, 0.05, 0.6), 0, -0.3, 0);
+    b.add(box(0.19, 0.04, 0.21), stdMat(WHITE, 0.05, 0.6), 0, -0.3, 0);
     this.flush(b, g);
   }
 
@@ -171,10 +173,10 @@ export class PlayerRig {
     const pants = stdMat(PANTS, 0.05, 0.7);
     const shoe = stdMat(SHOE, 0.1, 0.6);
     const sole = stdMat(WHITE, 0.05, 0.6);
-    b.add(box(0.3, 0.62, 0.32), pants, 0, -0.31, 0);
-    b.add(box(0.32, 0.18, 0.4), shoe, 0, -0.71, 0.04);
-    b.add(box(0.33, 0.05, 0.42), sole, 0, -0.78, 0.04);
-    b.add(box(0.3, 0.05, 0.33), stdMat(0x2b3452, 0.05, 0.7), 0, -0.5, 0);
+    b.add(box(0.22, 0.71, 0.24), pants, 0, -0.355, 0);
+    b.add(box(0.24, 0.18, 0.32), shoe, 0, -0.80, 0.04);
+    b.add(box(0.25, 0.05, 0.34), sole, 0, -0.87, 0.04);
+    b.add(box(0.23, 0.05, 0.25), stdMat(0x2b3452, 0.05, 0.7), 0, -0.57, 0);
     this.flush(b, g);
   }
 
