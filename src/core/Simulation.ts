@@ -1,14 +1,14 @@
 import { CombatSystem, type CombatHost } from './CombatSystem';
 import { DIFFICULTIES, MAPS } from './data/maps';
 import { ENEMIES } from './data/enemies';
-import { MAX_LEVEL, SELL_REFUND, UNITS } from './data/units';
+import { MAX_LEVEL, MAX_TOWERS_ON_MAP, SELL_REFUND, UNITS } from './data/units';
 import { Enemy, EV, Tower, type Projectile, type SimEvent } from './entities';
 import { PathSystem } from './PathSystem';
 import { WaveSpawner, endlessReward, generateWave, waveEnemyCount } from './WaveSystem';
 import type { Difficulty, DifficultyDef, EnemyId, MapDef, MapId, TargetMode, UnitId } from './types';
 
 export type SimStatus = 'playing' | 'won' | 'lost';
-export type SimSpeed = 1 | 2 | 3;
+export type SimSpeed = 1 | 1.5 | 2;
 
 export interface MatchResult {
   won: boolean;
@@ -19,6 +19,12 @@ export interface MatchResult {
   kills: number;
   /** Типы врагов, убитых хотя бы раз за матч (для Index). */
   killedTypes: EnemyId[];
+  /** Весь нанесённый урон за матч (включая проданные башни) — для рангов. */
+  totalDamage: number;
+  /** Сколько юнитов установлено за матч (для квестов). */
+  placedUnits: number;
+  /** Победа на Insane или Nightmare. */
+  insaneWin: boolean;
 }
 
 const TICK = 0.05; // 20 Hz
@@ -26,9 +32,8 @@ const MAX_TICKS_PER_UPDATE = 12;
 const AUTO_WAVE_DELAY = 2;
 const MIN_TOWER_GAP = 1.8;
 const EVENT_CAPACITY = 768;
-
-const VICTORY_COINS: Record<Difficulty, number> = { easy: 200, normal: 500, nightmare: 1200, endless: 0 };
-const VICTORY_GEMS: Record<Difficulty, number> = { easy: 5, normal: 15, nightmare: 40, endless: 0 };
+/** Сколько последних строк хранит лента событий (feed). */
+const FEED_MAX = 6;
 
 /**
  * Детерминированная симуляция матча на фиксированном тике 20 Hz.
@@ -61,6 +66,14 @@ export class Simulation implements CombatHost {
   metaGems = 0;
   /** Убито врагов (статистика для квестов). */
   kills = 0;
+  /** Установлено юнитов за матч. */
+  placedUnits = 0;
+  /** Полностью зачищенных волн (для прогресса волн). */
+  clearedWaves = 0;
+  /** Урон проданных башен: не теряется для рангов. */
+  soldDamage = 0;
+  /** Лента событий (последние 6 строк); обновляется только при старте/зачистке волны. */
+  readonly feed: string[] = [];
   /** Сколько врагов каждого типа убито (для Index). Заполняется лениво, без аллокаций в кадре. */
   readonly killsByType: Partial<Record<EnemyId, number>> = {};
 
@@ -89,6 +102,28 @@ export class Simulation implements CombatHost {
 
   get projectiles(): readonly Projectile[] {
     return this.combat.projectiles;
+  }
+
+  /** Добавляет строку в ленту, храня не более FEED_MAX последних. Вызывать только из редких событий. */
+  private pushFeed(line: string): void {
+    if (this.feed.length >= FEED_MAX) this.feed.shift();
+    this.feed.push(line);
+  }
+
+  /** Весь нанесённый урон матча: проданные башни + живые. */
+  totalDamageDealt(): number {
+    let sum = this.soldDamage;
+    for (let i = 0; i < this.towers.length; i++) sum += this.towers[i].totalDamage;
+    return sum;
+  }
+
+  get clearedWavesCount(): number {
+    return this.clearedWaves;
+  }
+
+  /** Прогресс матча по зачищенным волнам, 0..100 (0 для Endless). */
+  get waveProgressPct(): number {
+    return this.totalWaves > 0 ? Math.min(100, Math.floor((this.clearedWaves / this.totalWaves) * 100)) : 0;
   }
 
   // ───────────────────────── события ─────────────────────────
@@ -143,6 +178,7 @@ export class Simulation implements CombatHost {
     this.spawner.start(w);
     this.autoTimer = 0;
     this.emit(EV.WaveStart, 0, 0, this.wave, 0, 0);
+    this.pushFeed(`Wave ${this.wave} started!`);
     return true;
   }
 
@@ -265,8 +301,10 @@ export class Simulation implements CombatHost {
   private checkWaveClear(w: number): void {
     if (this.cleared[w] || this.outstanding[w] > 0 || this.status !== 'playing') return;
     this.cleared[w] = true;
+    this.clearedWaves++;
     const bonus = generateWave(w, this.diff).clearBonus;
     this.cash += bonus;
+    this.pushFeed(`Wave Cleared! +$${bonus}!`);
     for (let i = 0; i < this.towers.length; i++) {
       const t = this.towers[i];
       if (t.unit.attack === 'farm') {
@@ -274,6 +312,7 @@ export class Simulation implements CombatHost {
         t.earned += inc;
         this.cash += inc;
         this.emit(EV.Cash, t.x, t.z, inc, 0, t.uid);
+        this.pushFeed(`${t.unit.name} donated you +$${inc}!`);
       }
     }
     this.emit(EV.WaveClear, 0, 0, w, bonus, 0);
@@ -296,8 +335,9 @@ export class Simulation implements CombatHost {
   }
 
   /** Причина отказа или null, если ставить можно. */
-  placeError(id: UnitId, x: number, z: number): 'cash' | 'limit' | 'blocked' | 'over' | null {
+  placeError(id: UnitId, x: number, z: number): 'cash' | 'limit' | 'map_limit' | 'blocked' | 'over' | null {
     if (this.status !== 'playing') return 'over';
+    if (this.towers.length >= MAX_TOWERS_ON_MAP) return 'map_limit';
     const u = UNITS[id];
     if (u.limit > 0 && this.towerCount(id) >= u.limit) return 'limit';
     if (!this.path.isBuildable(x, z)) return 'blocked';
@@ -311,7 +351,7 @@ export class Simulation implements CombatHost {
     return null;
   }
 
-  placeTower(id: UnitId, x: number, z: number): Tower | null {
+  placeTower(id: UnitId, x: number, z: number, facing = 0): Tower | null {
     if (this.placeError(id, x, z) !== null) return null;
     const u = UNITS[id];
     const t = new Tower();
@@ -320,9 +360,12 @@ export class Simulation implements CombatHost {
     t.unit = u;
     t.x = x;
     t.z = z;
+    t.facing = facing;
+    t.aim = facing;
     t.invested = u.placeCost;
     this.cash -= u.placeCost;
     this.towers.push(t);
+    this.placedUnits++;
     this.emit(EV.Place, x, z, 1, 0, t.uid);
     return t;
   }
@@ -359,6 +402,7 @@ export class Simulation implements CombatHost {
     const t = this.towers[i];
     const v = this.sellValue(t);
     this.cash += v;
+    this.soldDamage += t.totalDamage;
     this.towers.splice(i, 1);
     this.emit(EV.Sell, t.x, t.z, v, 0, t.uid);
     return true;
@@ -382,14 +426,26 @@ export class Simulation implements CombatHost {
 
   result(): MatchResult {
     const won = this.status === 'won';
-    const cleared = won ? this.wave : Math.max(0, this.wave - 1);
+    const endless = this.totalWaves === 0;
+    let coins = this.metaCoins;
+    let gems = this.metaGems;
+    if (won) {
+      coins += this.diff.winCoins;
+      gems += this.diff.winGems;
+    } else if (!endless) {
+      // Утешительная награда: 1 монета за достигнутую волну.
+      coins += this.wave;
+    }
     return {
       won,
       wave: this.wave,
-      coins: this.metaCoins + (won ? VICTORY_COINS[this.diff.id] : cleared * 10),
-      gems: this.metaGems + (won ? VICTORY_GEMS[this.diff.id] : 0),
+      coins,
+      gems,
       kills: this.kills,
       killedTypes: (Object.keys(this.killsByType) as EnemyId[]).filter((k) => (this.killsByType[k] ?? 0) > 0),
+      totalDamage: this.totalDamageDealt(),
+      placedUnits: this.placedUnits,
+      insaneWin: won && (this.diff.id === 'insane' || this.diff.id === 'nightmare'),
     };
   }
 }

@@ -71,6 +71,8 @@ export class Tower {
   x = 0;
   z = 0;
   mode: TargetMode = 'first';
+  /** Базовый поворот башни при установке (рад). */
+  facing = 0;
   totalDamage = 0;
   invested = 0;
   cd = 0;

@@ -89,7 +89,7 @@ export class CombatSystem {
         case 'strongest':
           score = e.hp;
           break;
-        default:
+        case 'closest':
           score = -d2;
           break;
       }
@@ -190,7 +190,7 @@ export class CombatSystem {
       }
       switch (t.unit.attack) {
         case 'farm':
-          this.updateFarm(t, dt);
+          // Фермы платят только по завершении волны (Simulation.checkWaveClear).
           break;
         case 'beam':
           this.updateBeam(t, dt);
@@ -199,17 +199,6 @@ export class CombatSystem {
           this.updateShooter(t, dt);
           break;
       }
-    }
-  }
-
-  private updateFarm(t: Tower, dt: number): void {
-    const s = t.stats;
-    t.farmTimer += dt;
-    if (t.farmTimer >= s.cooldown) {
-      t.farmTimer -= s.cooldown;
-      t.earned += s.tickIncome;
-      this.host.addCash(s.tickIncome);
-      this.host.emit(EV.Cash, t.x, t.z, s.tickIncome, 0, t.uid);
     }
   }
 

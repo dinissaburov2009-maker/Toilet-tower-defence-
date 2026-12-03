@@ -5,6 +5,24 @@ import {
 } from './data/maps';
 import type { DifficultyDef, EnemyId, WaveDef, WaveGroup } from './types';
 
+/** Волна, после которой рост HP в конечных режимах замедляется (плавные длинные режимы 35..50). */
+const HP_SOFT_CAP_WAVE = 30;
+const HP_GROWTH = 1.08;
+const HP_GROWTH_LATE = 1.05;
+/** Потолок множителя HP в Endless: защита от переполнения double на сотнях волн. */
+const HP_MUL_LIMIT = 1e15;
+/** Потолки размера групп: пул врагов и событий не раздувается на длинных режимах и в Endless. */
+const MAX_BASIC = 120;
+const MAX_GLITCH = 60;
+const MAX_ARMORED = 45;
+const MAX_SUPPORT = 25;
+
+/** Рост HP конечного режима: 8% за волну до 30-й, дальше 5%. */
+function finiteHpGrowth(i: number): number {
+  if (i <= HP_SOFT_CAP_WAVE) return Math.pow(HP_GROWTH, i - 1);
+  return Math.pow(HP_GROWTH, HP_SOFT_CAP_WAVE - 1) * Math.pow(HP_GROWTH_LATE, i - HP_SOFT_CAP_WAVE);
+}
+
 /**
  * Детерминированная генерация волны по номеру (с 1) и сложности.
  * Для конечных режимов на последней волне выходит G-Man Boss.
@@ -17,20 +35,20 @@ export function generateWave(index: number, diff: DifficultyDef): WaveDef {
     if (count > 0) groups.push({ enemy, count, interval, delay });
   };
 
-  add('basic', 6 + Math.floor(i * 1.5), Math.max(0.15, 0.9 - 0.02 * i), 0);
-  if (i >= 3) add('glitch', 3 + Math.floor((i - 3) * 0.8), Math.max(0.2, 0.7 - 0.01 * i), 4);
-  if (i >= 5) add('armored', 2 + Math.floor((i - 5) * 0.6), 1.4, 6);
-  if (i >= 8) add('medic', 1 + Math.floor((i - 8) / 3), 2, 8);
-  if (i >= 11) add('stun', 1 + Math.floor((i - 11) / 3), 2.5, 10);
-  if (i % 10 === 0) add('giant', i / 10, 4, 12);
+  add('basic', Math.min(MAX_BASIC, 6 + Math.floor(i * 1.5)), Math.max(0.15, 0.9 - 0.02 * i), 0);
+  if (i >= 3) add('glitch', Math.min(MAX_GLITCH, 3 + Math.floor((i - 3) * 0.8)), Math.max(0.2, 0.7 - 0.01 * i), 4);
+  if (i >= 5) add('armored', Math.min(MAX_ARMORED, 2 + Math.floor((i - 5) * 0.6)), 1.4, 6);
+  if (i >= 8) add('medic', Math.min(MAX_SUPPORT, 1 + Math.floor((i - 8) / 3)), 2, 8);
+  if (i >= 11) add('stun', Math.min(MAX_SUPPORT, 1 + Math.floor((i - 11) / 3)), 2.5, 10);
+  if (i % 10 === 0) add('giant', Math.min(MAX_SUPPORT, i / 10), 4, 12);
 
   if (endless) {
-    if (i % 25 === 0) add('gman', Math.floor(i / 25), 8, 15);
+    if (i % 25 === 0) add('gman', Math.min(MAX_SUPPORT, Math.floor(i / 25)), 8, 15);
   } else if (i === diff.waves) {
     add('gman', 1, 1, 15);
   }
 
-  const hpMul = endless ? Math.pow(1.12, i - 1) : diff.hpMul * Math.pow(1.08, i - 1);
+  const hpMul = endless ? Math.min(HP_MUL_LIMIT, Math.pow(1.12, i - 1)) : diff.hpMul * finiteHpGrowth(i);
   const speedMul = endless ? Math.min(2, 1 + 0.015 * (i - 1)) : Math.min(1.4, 1 + 0.01 * (i - 1));
 
   return {
