@@ -5,7 +5,7 @@ import { useMetaStore, type GraphicsLevel } from '../store/metaStore';
 import { InstallCard } from './InstallCard';
 import { Modal, uiClick } from './common';
 
-/** Настройки: графика, звук, счётчик FPS, eruda, сброс прогресса. */
+/** Настройки: графика, звук, счётчик FPS, eruda, админ-панель (тест), сброс прогресса. */
 
 const GRAPHICS: { id: GraphicsLevel; label: string; hint: string }[] = [
   { id: 'low', label: 'Low', hint: 'Potato: без bloom и теней' },
@@ -24,6 +24,8 @@ export function SettingsModal({ onClose, onGraphicsChange }: Props) {
   const volume = useMetaStore((s) => s.volume);
   const muted = useMetaStore((s) => s.muted);
   const showFps = useMetaStore((s) => s.showFps);
+  const adminEnabled = useMetaStore((s) => s.adminEnabled);
+  const setAdminEnabled = useMetaStore((s) => s.setAdminEnabled);
   const setGraphics = useMetaStore((s) => s.setGraphics);
   const setVolume = useMetaStore((s) => s.setVolume);
   const setMuted = useMetaStore((s) => s.setMuted);
@@ -126,6 +128,17 @@ export function SettingsModal({ onClose, onGraphicsChange }: Props) {
           <span>Консоль eruda (?debug=1)</span>
           <i>{eruda ? 'ВКЛ' : 'ВЫКЛ'}</i>
         </button>
+        <button
+          className={`st-toggle ${adminEnabled ? 'on' : ''}`}
+          onClick={() => {
+            uiClick();
+            setAdminEnabled(!adminEnabled);
+          }}
+        >
+          <span>Админ-панель (тест)</span>
+          <i>{adminEnabled ? 'ВКЛ' : 'ВЫКЛ'}</i>
+        </button>
+        <div className="st-hint">Кнопка Admin: накрутка валюты, урона, юнитов, волн. Также включается через ?admin=1 или ?debug=1 в адресе.</div>
       </div>
 
       <div className="st-block">
