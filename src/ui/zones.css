@@ -1,4 +1,4 @@
-/* Этап 2: окна зон лобби (Matchmaking, Trading) и HUD режима AFK. Подключается из ZoneModals.tsx. */
+/* Этап 2: окна зон лобби (PodBar, Soon, Trading) и HUD режима AFK. Подключается из ZoneModals.tsx. */
 
 .zm-head { display: flex; align-items: center; gap: 10px; }
 .zm-head-ico { font-size: 34px; line-height: 1; }
@@ -70,3 +70,136 @@
   text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
 }
 .afk-exit:active { transform: scale(0.96); }
+
+/* ── PodBar: нижняя панель кабинки карты (над слотами колоды) ── */
+.pod-bar {
+  position: fixed;
+  z-index: 12;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--sab, 0px) + 150px);
+  width: min(430px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  font-family: var(--ui-font, system-ui, sans-serif);
+  pointer-events: none;
+}
+@media (orientation: portrait) {
+  .pod-bar { bottom: calc(var(--sab, 0px) + 330px); }
+}
+@media (max-height: 430px) {
+  .pod-bar { bottom: calc(var(--sab, 0px) + 128px); width: min(380px, calc(100vw - 24px)); }
+}
+.pod-card,
+.pod-opts { pointer-events: auto; }
+.pod-card {
+  padding: 8px 10px 10px;
+  border-radius: 18px;
+  border: 3px solid #fff;
+  outline: 3px solid var(--ink, #0a0a1a);
+  background: linear-gradient(180deg, #3b9bff, #1f63d6);
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.4), 0 0 22px rgba(60, 150, 255, 0.45);
+  text-align: center;
+}
+.pod-title {
+  font: 900 30px/1.05 var(--ui-font, system-ui, sans-serif);
+  color: #fff;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 5px var(--ink, #0a0a1a);
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
+}
+.pod-sub { font: 800 12px/1.2 var(--ui-font, system-ui, sans-serif); color: #d9ebff; margin-top: 2px; }
+.pod-warn { margin-top: 4px; font: 800 12px/1.25 var(--ui-font, system-ui, sans-serif); color: #fff3a8; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6); }
+.pod-row { display: flex; align-items: stretch; gap: 8px; margin-top: 8px; }
+.pod-box {
+  position: relative;
+  flex: 0 0 26%;
+  min-height: 62px;
+  padding: 4px 6px;
+  border-radius: 12px;
+  border: 3px solid #0d2e7a;
+  background: linear-gradient(180deg, #2d77e6, #1b4cb0);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--ui-font, system-ui, sans-serif);
+}
+.pod-box small { font: 900 12px/1.1 var(--ui-font, system-ui, sans-serif); color: #fff; paint-order: stroke fill; -webkit-text-stroke: 2px var(--ink, #0a0a1a); }
+.pod-box b { font: 900 30px/1.05 var(--ui-font, system-ui, sans-serif); paint-order: stroke fill; -webkit-text-stroke: 4px var(--ink, #0a0a1a); }
+.pod-players { cursor: pointer; }
+.pod-players:active { transform: scale(0.97); }
+.pod-arrow {
+  position: absolute;
+  right: -10px;
+  bottom: -10px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 3px solid var(--ink, #0a0a1a);
+  background: linear-gradient(180deg, #ffe45a, #f0a800);
+  color: #fff;
+  font: 900 22px/22px system-ui, sans-serif;
+  -webkit-text-stroke: 1.5px var(--ink, #0a0a1a);
+}
+.pod-start {
+  flex: 1;
+  min-height: 62px;
+  border-radius: 14px;
+  border: 3px solid #0b5a1c;
+  background: linear-gradient(180deg, #62f070 0%, #22c23a 48%, #17a02e 52%, #1fb836 100%);
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.55), 0 4px 0 rgba(0, 0, 0, 0.4);
+  color: #fff;
+  font: italic 900 34px/1 var(--ui-font, system-ui, sans-serif);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 5px #0b3a12;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
+}
+.pod-start:active { transform: translateY(2px) scale(0.98); }
+.pod-start:disabled { filter: grayscale(0.85) brightness(0.8); }
+.pod-opts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.pod-chip {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 3px solid var(--ink, #0a0a1a);
+  background: linear-gradient(180deg, #5a6a9a, #36426a);
+  color: #fff;
+  font: 900 14px var(--ui-font, system-ui, sans-serif);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
+}
+.pod-chip.on { background: linear-gradient(180deg, #62f070, #1fb836); border-color: #0b5a1c; }
+.pod-chip:active { transform: scale(0.96); }
+
+/* ── экран загрузки карты ── */
+.zm-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: radial-gradient(ellipse at center, #1b2a66 0%, #070b1f 80%);
+  animation: zm-fade 0.12s ease-out;
+}
+.zm-loading-name {
+  font: 900 clamp(32px, 9vw, 64px)/1.1 var(--ui-font, system-ui, sans-serif);
+  color: #fff;
+  text-align: center;
+  padding: 0 16px;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 6px var(--ink, #0a0a1a);
+  text-shadow: 0 4px 0 rgba(0, 0, 0, 0.5);
+}
+.zm-loading-sub { font: 800 16px/1 var(--ui-font, system-ui, sans-serif); color: #cfe0ff; }
+.zm-loading-bar { width: min(280px, 70vw); height: 10px; border-radius: 5px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
+.zm-loading-bar > i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #62f070, #00f0ff); transform-origin: left; animation: zm-load 0.35s linear forwards; }
+@keyframes zm-load { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes zm-fade { from { opacity: 0; } to { opacity: 1; } }
+
+.zm-soon-btns { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }

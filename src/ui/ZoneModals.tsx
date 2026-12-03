@@ -9,14 +9,34 @@ import { Modal, fmtNum, uiClick } from './common';
 
 /**
  * Окна и HUD, которые открываются при входе игрока в светящиеся зоны 3D-лобби:
- *  - MatchModal   — платформы карт (Toilet City / Cameraman HQ) и Endless (Skull): выбор сложности,
- *                   3-секундный отсчёт (можно отменить) и старт матча;
+ *  - PodBar       — нижняя панель кабинки карты (Cameraman HQ / Toilet City / Endless): «Starting In N»,
+ *                   кнопка Start, «Players 1/5 ›» с выбором сложности (или карты для Endless);
+ *  - MapLoading   — короткий экран загрузки карты перед стартом матча;
+ *  - SoonMapModal — витринные кабинки (Desert / Toilet HQ / Toilet Lab): «появится позже» + быстрый старт рабочих карт;
+ *  - MatchModal   — окно выбора карты и сложности с 3-секундным отсчётом (запасной вариант, из лобби не открывается);
  *  - TradingModal — заглушка «появится в онлайн-обновлении»;
  *  - AfkHud       — мини-режим AFK World: таймер и награда каждые AFK_TICK_SEC секунд.
  */
 
 const MAP_ICON: Record<MapId, string> = { toilet_city: '🚽', cameraman_hq: '📷' };
 const MAP_DIFFS: Difficulty[] = ['easy', 'normal', 'hard', 'insane', 'nightmare', 'endless'];
+/** Сложности, переключаемые прямо на панели кабинки (Endless — отдельная кабинка). */
+const POD_DIFFS: Difficulty[] = ['easy', 'normal', 'hard', 'insane', 'nightmare'];
+/** Рабочие карты в порядке показа на витринных кабинках. */
+const PLAYABLE_MAPS: MapId[] = ['cameraman_hq', 'toilet_city'];
+/** Вместимость кабинки. */
+const POD_MAX_PLAYERS = 5;
+
+/** Причина, по которой матч на карте сейчас не стартует (null — можно играть). */
+export function startProblem(map: MapId): string | null {
+  const meta = useMetaStore.getState();
+  if (!meta.isMapUnlocked(map)) {
+    const req = MAP_UNLOCK[map];
+    return req ? `Карта закрыта: пройди «${MAPS[req].name}».` : 'Карта закрыта.';
+  }
+  if (meta.loadout.length === 0) return 'Колода пуста — выбери юнитов в Units.';
+  return null;
+}
 
 /** Награда AFK-режима за один тик. */
 export const AFK_TICK_SEC = 15;
@@ -170,6 +190,153 @@ export function MatchModal({ mapId, endlessOnly = false, canPlay = true, onClose
           {msg && <p className="lb-note warn">{msg}</p>}
         </>
       )}
+    </Modal>
+  );
+}
+
+interface PodBarProps {
+  title: string;
+  /** Секунды до старта (9..1); null — отсчёт приостановлен (есть проблема со стартом). */
+  count: number | null;
+  players: number;
+  endless: boolean;
+  map: MapId;
+  diff: Difficulty;
+  /** Причина, по которой старт невозможен. */
+  problem: string | null;
+  canPlay: boolean;
+  onDiff: (d: Difficulty) => void;
+  onMap: (m: MapId) => void;
+  onStart: () => void;
+}
+
+/** Нижняя панель кабинки карты: не закрывает экран, игрок может сойти с подиума в любой момент. */
+export function PodBar({ title, count, players, endless, map, diff, problem, canPlay, onDiff, onMap, onStart }: PodBarProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="pod-bar" role="group" aria-label={title}>
+      {open && (
+        <div className="pod-opts">
+          {endless
+            ? MAP_IDS.map((id) => (
+                <button
+                  key={id}
+                  className={`pod-chip ${map === id ? 'on' : ''}`}
+                  onClick={() => {
+                    uiClick();
+                    onMap(id);
+                  }}
+                >
+                  {MAPS[id].name}
+                </button>
+              ))
+            : POD_DIFFS.map((d) => (
+                <button
+                  key={d}
+                  className={`pod-chip ${diff === d ? 'on' : ''}`}
+                  onClick={() => {
+                    uiClick();
+                    onDiff(d);
+                  }}
+                >
+                  {DIFFICULTIES[d].name}
+                </button>
+              ))}
+        </div>
+      )}
+      <div className="pod-card">
+        <div className="pod-title">{title}</div>
+        <div className="pod-sub">{endless ? `Карта: ${MAPS[map].name}` : DIFFICULTIES[diff].name}</div>
+        {problem && <div className="pod-warn">{problem}</div>}
+        <div className="pod-row">
+          <div className="pod-box">
+            <small>Starting In</small>
+            <b>{count === null ? '–' : count}</b>
+          </div>
+          <button
+            className="pod-start"
+            disabled={!canPlay || problem !== null}
+            onClick={() => {
+              uiClick();
+              onStart();
+            }}
+          >
+            Start
+          </button>
+          <button
+            className="pod-box pod-players"
+            aria-label={endless ? 'Выбор карты' : 'Выбор сложности'}
+            onClick={() => {
+              uiClick();
+              setOpen((o) => !o);
+            }}
+          >
+            <small>Players</small>
+            <b>
+              {players}/{POD_MAX_PLAYERS}
+            </b>
+            <span className="pod-arrow">{open ? '‹' : '›'}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Короткий экран загрузки перед стартом матча. */
+export function MapLoading({ title }: { title: string }) {
+  return (
+    <div className="zm-loading" role="status">
+      <div className="zm-loading-name">{title}</div>
+      <div className="zm-loading-sub">Загрузка…</div>
+      <div className="zm-loading-bar">
+        <i />
+      </div>
+    </div>
+  );
+}
+
+interface SoonProps {
+  /** Название закрытой карты. */
+  title: string;
+  canPlay?: boolean;
+  /** Быстрый старт рабочей карты (сложность Easy). */
+  onStart: (map: MapId) => void;
+  onClose: () => void;
+}
+
+/** Витринная кабинка: карта появится позже; предлагаем рабочие карты. */
+export function SoonMapModal({ title, canPlay = true, onStart, onClose }: SoonProps) {
+  const [msg, setMsg] = useState('');
+  const names = PLAYABLE_MAPS.map((id) => MAPS[id].name).join(' и ');
+  const pick = (id: MapId): void => {
+    uiClick();
+    const problem = startProblem(id);
+    if (problem || !canPlay) {
+      sound.play('hit');
+      setMsg(problem ?? 'Движок ещё загружается.');
+      return;
+    }
+    onStart(id);
+  };
+  return (
+    <Modal title={title} onClose={onClose}>
+      <div className="zm-soon">
+        <div className="zm-soon-ico">🚧</div>
+        <p>
+          Карта {title} появится позже.
+          <br />
+          Пока доступны: {names}
+        </p>
+      </div>
+      <div className="zm-soon-btns">
+        {PLAYABLE_MAPS.map((id) => (
+          <button key={id} className="lb-btn primary" disabled={!canPlay} onClick={() => pick(id)}>
+            {MAP_ICON[id]} {MAPS[id].name}
+          </button>
+        ))}
+      </div>
+      {msg && <p className="lb-note warn">{msg}</p>}
     </Modal>
   );
 }
