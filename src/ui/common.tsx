@@ -84,6 +84,64 @@ export function unitStatLines(id: UnitId, level: number): UnitStatLine[] {
   return out;
 }
 
+/** Монета с «$» (векторная, без эмодзи): иконка валюты в HUD, дереве рангов и окнах. */
+export function CoinIcon({ size = 22, className = '' }: { size?: number; className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" width={size} height={size} className={`cx-cur-ico ${className}`} aria-hidden="true">
+      <circle cx="16" cy="16" r="13.5" fill="#f5a400" stroke="#0a0a1a" strokeWidth="2.6" />
+      <circle cx="16" cy="16" r="10" fill="#ffd23a" stroke="#c97d00" strokeWidth="1.6" />
+      <path d="M8 11a9 9 0 0 1 9-4" fill="none" stroke="#fff6b8" strokeWidth="2" strokeLinecap="round" />
+      <text x="16" y="21.6" textAnchor="middle" fontFamily="Arial Black, Arial, sans-serif" fontWeight="900" fontSize="15" fill="#b86a00" stroke="#fff3a0" strokeWidth="0.6">
+        $
+      </text>
+    </svg>
+  );
+}
+
+/** Голубой гем. */
+export function GemIcon({ size = 22, className = '' }: { size?: number; className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" width={size} height={size} className={`cx-cur-ico ${className}`} aria-hidden="true">
+      <path d="M9 4h14l7 8-14 17L2 12z" fill="#35b8ff" stroke="#0a0a1a" strokeWidth="2.4" strokeLinejoin="round" />
+      <path d="M2 12h28M9 4l7 8 7-8M16 12v17" fill="none" stroke="#0a0a1a" strokeWidth="1.2" strokeLinejoin="round" opacity="0.55" />
+      <path d="M9 4l7 8H2z" fill="#8ee3ff" />
+      <path d="M23 4l7 8H16z" fill="#1c8de0" />
+      <path d="M16 12l7 0-7 17z" fill="#1676c8" />
+    </svg>
+  );
+}
+
+/** Кубок (пройденные карты). */
+export function CupIcon({ size = 22, className = '' }: { size?: number; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} className={`cx-cur-ico ${className}`} aria-hidden="true">
+      <path d="M6 3h12v6a6 6 0 0 1-12 0z" fill="#ffd54a" stroke="#0a0a1a" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M6 5H2v2a4 4 0 0 0 4 4M18 5h4v2a4 4 0 0 1-4 4" fill="none" stroke="#0a0a1a" strokeWidth="2" strokeLinecap="round" />
+      <path d="M12 15v4M8 21h8" stroke="#0a0a1a" strokeWidth="2.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Толстый белый крест с чёрной обводкой для круглой красной кнопки закрытия. */
+export function XMark() {
+  return (
+    <svg viewBox="0 0 24 24" className="cx-xmark" aria-hidden="true">
+      <path d="M6 6l12 12M18 6L6 18" stroke="#0a0a1a" strokeWidth="7.4" strokeLinecap="round" fill="none" />
+      <path d="M6 6l12 12M18 6L6 18" stroke="#fff" strokeWidth="4.6" strokeLinecap="round" fill="none" />
+    </svg>
+  );
+}
+
+/** Компактный формат урона: 100k, 2.5m, 64.66m, 1b (до двух знаков, без хвостовых нулей). */
+export function fmtDmg(n: number): string {
+  const v = Math.max(0, n);
+  const trim = (x: number): string => String(Math.round(x * 100) / 100);
+  if (v >= 1e9) return `${trim(v / 1e9)}b`;
+  if (v >= 1e6) return `${trim(v / 1e6)}m`;
+  if (v >= 1e3) return `${trim(v / 1e3)}k`;
+  return String(Math.floor(v));
+}
+
 interface ModalProps {
   title: string;
   onClose: () => void;
@@ -92,10 +150,16 @@ interface ModalProps {
   wide?: boolean;
   /** Не закрывать по тапу на фон (например, во время анимации призыва). */
   lockBackdrop?: boolean;
+  /** Подпись справа в шапке над рамкой (например, «67 Units»). */
+  sub?: ReactNode;
+  /** Панель, торчащая снизу за рамкой (пагинация, поиск). */
+  footer?: ReactNode;
+  /** Блок справа от рамки (на узком экране его нужно продублировать внутри). */
+  side?: ReactNode;
 }
 
-/** Полноэкранная модалка с прокручиваемым содержимым. */
-export function Modal({ title, onClose, children, wide, lockBackdrop }: ModalProps) {
+/** Полноэкранная комикс-модалка: заголовок на верхнем левом краю, красный ✕ за углом, скролл только в теле. */
+export function Modal({ title, onClose, children, wide, lockBackdrop, sub, footer, side }: ModalProps) {
   return (
     <div
       className="lb-modal"
@@ -109,18 +173,21 @@ export function Modal({ title, onClose, children, wide, lockBackdrop }: ModalPro
       <div className={`lb-card ${wide ? 'wide' : ''}`} role="dialog" aria-label={title}>
         <div className="lb-card-head">
           <h2>{title}</h2>
-          <button
-            className="lb-x"
-            aria-label="Закрыть"
-            onClick={() => {
-              uiClick();
-              onClose();
-            }}
-          >
-            ✕
-          </button>
+          {sub !== undefined && sub !== null && <span className="lb-card-sub">{sub}</span>}
         </div>
+        <button
+          className="lb-x"
+          aria-label="Закрыть"
+          onClick={() => {
+            uiClick();
+            onClose();
+          }}
+        >
+          <XMark />
+        </button>
         <div className="lb-card-body">{children}</div>
+        {footer !== undefined && footer !== null && <div className="lb-card-foot">{footer}</div>}
+        {side !== undefined && side !== null && <div className="lb-card-side">{side}</div>}
       </div>
     </div>
   );

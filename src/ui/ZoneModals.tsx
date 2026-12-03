@@ -14,7 +14,7 @@ import { Modal, fmtNum, uiClick } from './common';
  *  - MapLoading   — короткий экран загрузки карты перед стартом матча;
  *  - SoonMapModal — витринные кабинки (Desert / Toilet HQ / Toilet Lab): «появится позже» + быстрый старт рабочих карт;
  *  - MatchModal   — окно выбора карты и сложности с 3-секундным отсчётом (запасной вариант, из лобби не открывается);
- *  - TradingModal — заглушка «появится в онлайн-обновлении»;
+ *  - TradingModal — окно Trading в комикс-стиле (онлайн-трейд в разработке: слоты игроков + поиск снизу);
  *  - AfkHud       — мини-режим AFK World: таймер и награда каждые AFK_TICK_SEC секунд.
  */
 
@@ -341,16 +341,61 @@ export function SoonMapModal({ title, canPlay = true, onStart, onClose }: SoonPr
   );
 }
 
-export function TradingModal({ onClose }: { onClose: () => void }) {
+/** Окно Trading: онлайн-трейд ещё в разработке — показываем слоты игроков и вылезающий снизу поиск. */
+const TRADE_SLOTS = 4;
+
+function ScrollGlyph() {
   return (
-    <Modal title="Trading Plaza" onClose={onClose}>
-      <div className="zm-soon">
-        <div className="zm-soon-ico">🤝</div>
-        <p>Trading Plaza появится в следующем онлайн-обновлении.</p>
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M8 5h15c2 0 3 1.4 3 3v17c0 2-1.4 3-3 3H11c-2 0-3-1-3-3V9" fill="#f6e6bd" stroke="#0a0a1a" strokeWidth="2.2" strokeLinejoin="round" />
+      <path d="M8 5C5 5 4 6.6 4 8s1 3 4 3h4V5z" fill="#e6cf96" stroke="#0a0a1a" strokeWidth="2.2" strokeLinejoin="round" />
+      <path d="M14 14h9M14 19h9" stroke="#b79a5c" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function TradingModal({ onClose }: { onClose: () => void }) {
+  const [query, setQuery] = useState('');
+  const q = query.trim().toLowerCase();
+  const slots = Array.from({ length: TRADE_SLOTS }, (_, i) => ({ name: `Player slot ${i + 1}`, tag: '@waiting-for-online' }));
+  const shown = slots.filter((s) => q === '' || s.name.toLowerCase().includes(q) || s.tag.includes(q));
+  return (
+    <Modal
+      title="Trading"
+      onClose={onClose}
+      footer={
+        <div className="tr-search">
+          <input
+            className="tr-input"
+            type="text"
+            inputMode="search"
+            placeholder="Search"
+            aria-label="Поиск игрока"
+            value={query}
+            maxLength={24}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <span className="tr-scroll" aria-hidden="true">
+            <ScrollGlyph />
+          </span>
+        </div>
+      }
+    >
+      <div className="tr-info">Онлайн-трейд в разработке — появится в следующем обновлении.</div>
+      <div className="tr-list">
+        {shown.map((s) => (
+          <div key={s.name} className="tr-row off">
+            <div className="tr-who">
+              <div className="tr-name">{s.name}</div>
+              <div className="tr-tag">{s.tag}</div>
+            </div>
+            <button type="button" className="cx-btn gray" disabled>
+              Trade
+            </button>
+          </div>
+        ))}
+        {shown.length === 0 && <div className="tr-info">Никого не найдено</div>}
       </div>
-      <button className="lb-btn primary" onClick={onClose}>
-        Понятно
-      </button>
     </Modal>
   );
 }
