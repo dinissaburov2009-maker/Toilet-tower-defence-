@@ -24,6 +24,8 @@ import type { MapId, Rarity } from '../core/types';
  *    (зелёная / красная при отсчёте), табличка «название + N/5», фасад и наклонный билборд на изогнутой балке.
  *
  * Вся статика сливается через GeoBatch (по одному Mesh на материал). Все объекты дают ColliderBox.
+ * Часть 2.5 (полировка): тёмный Toilet Lab, сцена Summon с сабвуферами/камерами, таблички порталов над кольцами,
+ * чистая площадь, превью-билборды закрытых карт.
  * Контракт триггеров: `zones` — круги в плоскости XZ; App проверяет вход/выход игрока.
  */
 
@@ -246,7 +248,7 @@ function outlined(g: CanvasRenderingContext2D, text: string, x: number, y: numbe
   g.textAlign = align;
   g.textBaseline = 'middle';
   g.lineJoin = 'round';
-  g.lineWidth = Math.max(4, size * 0.2);
+  g.lineWidth = Math.max(5, size * 0.24);
   g.strokeStyle = '#0b0620';
   g.strokeText(text, x, y);
   g.fillStyle = fill;
@@ -260,7 +262,7 @@ function fitSize(g: CanvasRenderingContext2D, text: string, size: number, maxW: 
   let sz = size;
   for (;;) {
     g.font = BOARD_FONT(sz);
-    if (g.measureText(text).width + Math.max(4, sz * 0.2) <= maxW || sz <= minSize) return sz;
+    if (g.measureText(text).width + Math.max(5, sz * 0.24) <= maxW || sz <= minSize) return sz;
     sz -= 2;
   }
 }
@@ -269,7 +271,7 @@ function fitSize(g: CanvasRenderingContext2D, text: string, size: number, maxW: 
 function fitOutlined(g: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number, size: number, fill: string, minSize = 32): void {
   const one = fitSize(g, text, size, maxW, minSize);
   g.font = BOARD_FONT(one);
-  if (!text.includes(' ') || g.measureText(text).width + Math.max(4, one * 0.2) <= maxW) {
+  if (!text.includes(' ') || g.measureText(text).width + Math.max(5, one * 0.24) <= maxW) {
     outlined(g, text, x, y, one, fill);
     return;
   }
@@ -333,15 +335,28 @@ function formatClock(sec: number): string {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/** Табло Summon: плашки редкостей basic-крейта в две колонки (слева 4, справа 3) и таймер смены. Рисует в готовый canvas. */
+/** Силуэт юнита для плашки табло: корпус, голова-камера и объектив. */
+function drawUnitSilhouette(g: CanvasRenderingContext2D, cx: number, cy: number, size: number): void {
+  g.fillStyle = 'rgba(8, 4, 32, 0.62)';
+  roundRect(g, cx - size * 0.27, cy - size * 0.02, size * 0.54, size * 0.46, size * 0.1);
+  g.fill();
+  roundRect(g, cx - size * 0.23, cy - size * 0.44, size * 0.46, size * 0.38, size * 0.08);
+  g.fill();
+  g.fillStyle = 'rgba(255, 255, 255, 0.92)';
+  g.beginPath();
+  g.arc(cx, cy - size * 0.25, size * 0.1, 0, Math.PI * 2);
+  g.fill();
+}
+
+/** Табло Summon: две колонки крупных цветных карточек (слева 4, справа 3) со значком, названием, шансом и таймером смены. Рисует в готовый canvas. */
 function drawSummonBoard(g: CanvasRenderingContext2D, w: number, h: number, stock: SummonStock): void {
   const bg = g.createLinearGradient(0, 0, 0, h);
   bg.addColorStop(0, '#0e1226');
   bg.addColorStop(1, '#171d3a');
   g.fillStyle = bg;
   g.fillRect(0, 0, w, h);
-  const pad = 28;
-  const gap = 14;
+  const pad = 26;
+  const gap = 16;
   const footH = 84;
   const areaH = h - pad * 2 - footH;
   const colW = (w - pad * 2 - gap) / 2;
@@ -355,16 +370,49 @@ function drawSummonBoard(g: CanvasRenderingContext2D, w: number, h: number, stoc
     const px = pad + (left ? 0 : colW + gap);
     const py = pad + row * (ph + gap);
     const slot = stock.basic[i];
-    roundRect(g, px, py, colW, ph, 18);
+    // карточка: цветная заливка, чёрная жирная обводка и тонкая белая внутри (как в комиксе)
+    roundRect(g, px, py, colW, ph, 20);
     g.fillStyle = rarityColor(slot.rarity);
     g.fill();
-    g.lineWidth = 5;
-    g.strokeStyle = 'rgba(8, 4, 32, 0.85)';
+    g.lineWidth = 10;
+    g.strokeStyle = '#05020f';
     g.stroke();
-    fitOutlined(g, UNITS[slot.unitId].name, px + colW / 2, py + ph * 0.34, colW - 40, Math.round(ph * 0.3), '#ffffff', 18);
-    outlined(g, `${slot.chance}%`, px + colW / 2, py + ph * 0.74, Math.round(ph * 0.36), '#ffffff');
+    roundRect(g, px + 7, py + 7, colW - 14, ph - 14, 15);
+    g.lineWidth = 3;
+    g.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+    g.stroke();
+    // значок-силуэт слева
+    const iconD = Math.min(ph - 30, 104);
+    const icx = px + 20 + iconD / 2;
+    const icy = py + ph / 2;
+    g.beginPath();
+    g.arc(icx, icy, iconD / 2, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    g.fill();
+    g.lineWidth = 4;
+    g.strokeStyle = '#05020f';
+    g.stroke();
+    drawUnitSilhouette(g, icx, icy + iconD * 0.08, iconD * 0.8);
+    // текст: строго в границах правой части карточки
+    const tx0 = px + 20 + iconD + 20;
+    const tw = px + colW - 24 - tx0;
+    const tcx = tx0 + tw / 2;
+    fitOutlined(g, UNITS[slot.unitId].name, tcx, py + ph * 0.3, tw, Math.round(ph * 0.27), '#ffffff', 16);
+    const pct = `${slot.chance}%`;
+    outlined(g, pct, tcx, py + ph * 0.72, fitSize(g, pct, Math.round(ph * 0.4), tw, 20), '#fff7c2');
   }
-  outlined(g, `Resetting in: ${formatClock(stock.resetInSec)}`, w / 2, h - pad - footH / 2 + 6, 46, '#ffffff');
+  outlined(g, `Resetting in: ${formatClock(stock.resetInSec)}`, w / 2, h - pad - footH / 2 + 6, 48, '#ffffff');
+}
+
+/** Надпись над сценой: крупное светящееся «Summon» и «Resetting in: MM:SS». Рисует в готовый canvas. */
+function drawSummonTitle(g: CanvasRenderingContext2D, w: number, h: number, resetInSec: number): void {
+  g.clearRect(0, 0, w, h);
+  g.save();
+  g.shadowColor = 'rgba(120, 255, 245, 0.95)';
+  g.shadowBlur = 38;
+  outlined(g, 'Summon', w / 2, h * 0.38, 190, '#ffffff');
+  g.restore();
+  outlined(g, `Resetting in: ${formatClock(resetInSec)}`, w / 2, h * 0.83, 62, '#e8fffd');
 }
 
 /** Билборд Top Wins Leaderboard: оформительские строки (реальных данных нет). */
@@ -502,46 +550,267 @@ function endlessBoardTexture(): THREE.CanvasTexture {
   }, 1);
 }
 
-/** Билборд закрытой карты: цвет темы, название и COMING SOON. */
-function closedBoardTexture(title: string, c1: string, c2: string, accent: string): THREE.CanvasTexture {
-  return canvasTex(1024, 512, (g, w, h) => {
-    const bg = g.createLinearGradient(0, 0, w, h);
-    bg.addColorStop(0, c1);
-    bg.addColorStop(1, c2);
-    g.fillStyle = bg;
-    g.fillRect(0, 0, w, h);
-    g.strokeStyle = 'rgba(255,255,255,0.1)';
-    g.lineWidth = 18;
-    for (let i = -h; i < w; i += 70) {
-      g.beginPath();
-      g.moveTo(i, h);
-      g.lineTo(i + h, 0);
-      g.stroke();
+type ClosedKind = 'desert' | 'hq' | 'lab';
+
+/** Пустыня: жёлтое небо, солнце, пирамиды, барханы и извилистая дорога. */
+function paintDesert(g: CanvasRenderingContext2D, w: number, h: number): void {
+  const sky = g.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, '#ffe29a');
+  sky.addColorStop(0.6, '#ffb24a');
+  sky.addColorStop(1, '#e4802a');
+  g.fillStyle = sky;
+  g.fillRect(0, 0, w, h);
+  g.fillStyle = '#fff6c4';
+  g.beginPath();
+  g.arc(Math.round(w * 0.8), 170, 78, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = 'rgba(255, 246, 196, 0.35)';
+  g.beginPath();
+  g.arc(Math.round(w * 0.8), 170, 110, 0, Math.PI * 2);
+  g.fill();
+  // пирамиды: светлая и тёмная грани
+  const pyr: Array<[number, number, number]> = [
+    [250, 330, 150],
+    [430, 345, 105],
+    [610, 335, 80],
+  ];
+  for (const [cx, by, sz] of pyr) {
+    g.fillStyle = '#e9b050';
+    g.beginPath();
+    g.moveTo(cx - sz, by);
+    g.lineTo(cx, by - sz * 0.95);
+    g.lineTo(cx, by);
+    g.closePath();
+    g.fill();
+    g.fillStyle = '#b8742a';
+    g.beginPath();
+    g.moveTo(cx, by - sz * 0.95);
+    g.lineTo(cx + sz, by);
+    g.lineTo(cx, by);
+    g.closePath();
+    g.fill();
+  }
+  const dune = (base: number, amp: number, k: number, color: string): void => {
+    g.fillStyle = color;
+    g.beginPath();
+    g.moveTo(0, h);
+    for (let x = 0; x <= w; x += 16) g.lineTo(x, base + Math.sin(x * k) * amp + Math.sin(x * k * 2.7 + 1) * amp * 0.3);
+    g.lineTo(w, h);
+    g.closePath();
+    g.fill();
+  };
+  dune(350, 22, 0.011, '#f2c264');
+  dune(410, 18, 0.017, '#dca44c');
+  // дорога
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  g.strokeStyle = '#6a4626';
+  g.lineWidth = 34;
+  g.beginPath();
+  g.moveTo(70, 470);
+  g.bezierCurveTo(300, 330, 520, 520, 760, 380);
+  g.bezierCurveTo(860, 330, 930, 360, 980, 330);
+  g.stroke();
+  g.strokeStyle = '#f7e7b0';
+  g.lineWidth = 4;
+  g.setLineDash([16, 14]);
+  g.stroke();
+  g.setLineDash([]);
+  // кактусы
+  g.fillStyle = '#3f8f3a';
+  for (const [cx, cy] of [[110, 400], [900, 415], [820, 300]] as Array<[number, number]>) {
+    roundRect(g, cx - 9, cy - 56, 18, 56, 8);
+    g.fill();
+    roundRect(g, cx - 28, cy - 38, 14, 10, 4);
+    g.fill();
+    roundRect(g, cx - 28, cy - 52, 10, 20, 4);
+    g.fill();
+    roundRect(g, cx + 14, cy - 30, 14, 10, 4);
+    g.fill();
+    roundRect(g, cx + 18, cy - 46, 10, 20, 4);
+    g.fill();
+  }
+}
+
+/** Toilet HQ: красная индустриальная база — трубы, цеха, дым и жёлто-чёрные полосы. */
+function paintHq(g: CanvasRenderingContext2D, w: number, h: number): void {
+  const sky = g.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, '#2a0709');
+  sky.addColorStop(0.7, '#8a1c14');
+  sky.addColorStop(1, '#c43a1c');
+  g.fillStyle = sky;
+  g.fillRect(0, 0, w, h);
+  // дым
+  for (let i = 0; i < 9; i++) {
+    g.fillStyle = `rgba(255, 220, 200, ${0.05 + hash(i + 3) * 0.07})`;
+    g.beginPath();
+    g.arc(130 + i * 38 + hash(i) * 20, 260 - i * 18, 30 + i * 6, 0, Math.PI * 2);
+    g.fill();
+  }
+  // цеха и трубы
+  let x = 0;
+  let i = 0;
+  while (x < w) {
+    const bw = 90 + hash(i * 3 + 1) * 90;
+    const bh = 130 + hash(i * 7 + 2) * 150;
+    g.fillStyle = i % 2 === 0 ? '#1c0707' : '#2b0c0c';
+    g.fillRect(x, 400 - bh, bw, bh + 40);
+    g.fillStyle = '#ffcf4a';
+    for (let wy = 400 - bh + 16; wy < 380; wy += 30) {
+      for (let wx = x + 12; wx < x + bw - 18; wx += 26) {
+        if (hash(wx * 0.37 + wy * 0.11 + i) > 0.35) g.fillRect(wx, wy, 12, 14);
+      }
     }
-    fitOutlined(g, title, w / 2, 215, w - 120, 130, '#ffffff', 56);
-    roundRect(g, w / 2 - 250, 330, 500, 90, 45);
-    g.fillStyle = 'rgba(8, 4, 24, 0.75)';
+    if (i % 3 === 1) {
+      g.fillStyle = '#3b1010';
+      g.fillRect(x + bw * 0.6, 400 - bh - 80, 26, 90);
+      g.fillStyle = '#ff5a2a';
+      g.fillRect(x + bw * 0.6, 400 - bh - 80, 26, 10);
+    }
+    x += bw + 8;
+    i++;
+  }
+  // земля и жёлто-чёрная полоса
+  g.fillStyle = '#220808';
+  g.fillRect(0, 400, w, h - 400);
+  g.save();
+  g.beginPath();
+  g.rect(0, 392, w, 22);
+  g.clip();
+  g.fillStyle = '#e8c020';
+  g.fillRect(0, 392, w, 22);
+  g.fillStyle = '#18080a';
+  for (let k = -40; k < w + 40; k += 44) {
+    g.beginPath();
+    g.moveTo(k, 414);
+    g.lineTo(k + 22, 414);
+    g.lineTo(k + 44, 392);
+    g.lineTo(k + 22, 392);
+    g.closePath();
+    g.fill();
+  }
+  g.restore();
+}
+
+/** Toilet Lab: техно-лаборатория — купола, колбы-трубки, панели и сетка. */
+function paintLab(g: CanvasRenderingContext2D, w: number, h: number): void {
+  const bg = g.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0, '#0d2233');
+  bg.addColorStop(1, '#2c6f8f');
+  g.fillStyle = bg;
+  g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(184, 240, 255, 0.12)';
+  g.lineWidth = 2;
+  for (let k = 0; k <= w; k += 48) {
+    g.beginPath();
+    g.moveTo(k, 0);
+    g.lineTo(k, h);
+    g.stroke();
+  }
+  for (let k = 0; k <= h; k += 48) {
+    g.beginPath();
+    g.moveTo(0, k);
+    g.lineTo(w, k);
+    g.stroke();
+  }
+  g.fillStyle = '#16384f';
+  g.fillRect(0, 392, w, h - 392);
+  // купола
+  for (const [cx, r] of [[190, 110], [520, 150], [850, 100]] as Array<[number, number]>) {
+    g.fillStyle = '#1d4f6b';
+    g.beginPath();
+    g.arc(cx, 392, r, Math.PI, 0);
+    g.closePath();
+    g.fill();
+    g.lineWidth = 6;
+    g.strokeStyle = '#7fe8ff';
+    g.stroke();
+    g.fillStyle = 'rgba(184, 240, 255, 0.28)';
+    g.beginPath();
+    g.arc(cx, 392, r * 0.62, Math.PI, 0);
+    g.closePath();
+    g.fill();
+  }
+  // колбы-трубки с жидкостью
+  const liquid = ['#4bffb0', '#7fe8ff', '#b36bff', '#4bffb0'];
+  for (let k = 0; k < 4; k++) {
+    const tx = 330 + k * 120 + (k > 1 ? 150 : 0);
+    roundRect(g, tx, 200, 46, 190, 20);
+    g.fillStyle = 'rgba(20, 60, 85, 0.9)';
+    g.fill();
+    g.lineWidth = 4;
+    g.strokeStyle = '#b8f0ff';
+    g.stroke();
+    roundRect(g, tx + 6, 290 - k * 12, 34, 94 + k * 12, 14);
+    g.fillStyle = liquid[k];
+    g.fill();
+  }
+  // панели с индикаторами
+  for (let k = 0; k < 3; k++) {
+    const pxx = 40 + k * 90;
+    roundRect(g, pxx, 250, 76, 120, 10);
+    g.fillStyle = '#10263a';
+    g.fill();
+    g.lineWidth = 3;
+    g.strokeStyle = '#7fe8ff';
+    g.stroke();
+    for (let r = 0; r < 4; r++) {
+      g.fillStyle = hash(k * 5 + r) > 0.5 ? '#4bffb0' : '#7fe8ff';
+      g.fillRect(pxx + 12, 266 + r * 24, 20 + hash(k + r * 7) * 36, 10);
+    }
+  }
+}
+
+/** Билборд закрытой карты: яркая превью-сцена карты, название сверху и бейдж COMING SOON внизу. */
+function closedBoardTexture(kind: ClosedKind, title: string, accent: string): THREE.CanvasTexture {
+  return canvasTex(1024, 512, (g, w, h) => {
+    if (kind === 'desert') paintDesert(g, w, h);
+    else if (kind === 'hq') paintHq(g, w, h);
+    else paintLab(g, w, h);
+    // затемнение низа под бейдж и верха под название
+    const shadeB = g.createLinearGradient(0, h * 0.6, 0, h);
+    shadeB.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    shadeB.addColorStop(1, 'rgba(0, 0, 0, 0.6)');
+    g.fillStyle = shadeB;
+    g.fillRect(0, 0, w, h);
+    const shadeT = g.createLinearGradient(0, 0, 0, h * 0.32);
+    shadeT.addColorStop(0, 'rgba(0, 0, 0, 0.5)');
+    shadeT.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    g.fillStyle = shadeT;
+    g.fillRect(0, 0, w, h);
+    fitOutlined(g, title, w / 2, 86, w - 120, 118, '#ffffff', 56);
+    roundRect(g, w / 2 - 230, 404, 460, 78, 39);
+    g.fillStyle = 'rgba(8, 4, 24, 0.85)';
     g.fill();
     g.lineWidth = 6;
     g.strokeStyle = accent;
     g.stroke();
-    outlined(g, 'COMING SOON', w / 2, 377, 58, accent);
+    outlined(g, 'COMING SOON', w / 2, 444, 48, accent);
+    g.lineWidth = 12;
+    g.strokeStyle = 'rgba(8, 4, 24, 0.9)';
+    g.strokeRect(6, 6, w - 12, h - 12);
   }, 1);
 }
 
 const POD_MAX_PLAYERS = 5;
 
-/** Табличка над кабинкой: название и N/5; при отсчёте (cd >= 0) — крупное число между ними. Рисует в готовый canvas. */
+/** Табличка над кабинкой: тёмная подложка, название и N/5; при отсчёте (cd >= 0) — крупное число между ними. Рисует в готовый canvas. */
 function drawPodLabel(g: CanvasRenderingContext2D, w: number, h: number, title: string, endless: boolean, cd: number, players: number): void {
   g.clearRect(0, 0, w, h);
+  roundRect(g, 10, 16, w - 20, h - 32, 38);
+  g.fillStyle = 'rgba(6, 4, 22, 0.74)';
+  g.fill();
+  g.lineWidth = 5;
+  g.strokeStyle = endless ? 'rgba(255, 74, 94, 0.9)' : 'rgba(214, 220, 255, 0.55)';
+  g.stroke();
   const nameColor = endless ? '#ff4a5e' : '#ffffff';
   if (cd < 0) {
-    fitOutlined(g, title, w / 2, h * 0.36, w - 48, 78, nameColor, 34);
-    outlined(g, `${players}/${POD_MAX_PLAYERS}`, w / 2, h * 0.76, 84, '#d6dcff');
+    fitOutlined(g, title, w / 2, h * 0.36, w - 84, 78, nameColor, 34);
+    outlined(g, `${players}/${POD_MAX_PLAYERS}`, w / 2, h * 0.74, 80, '#d6dcff');
   } else {
-    fitOutlined(g, title, w / 2, h * 0.17, w - 48, 52, nameColor, 26);
-    outlined(g, String(cd), w / 2, h * 0.52, 150, '#ffe35a');
-    outlined(g, `${players}/${POD_MAX_PLAYERS}`, w / 2, h * 0.87, 56, '#d6dcff');
+    fitOutlined(g, title, w / 2, h * 0.19, w - 84, 52, nameColor, 26);
+    outlined(g, String(cd), w / 2, h * 0.52, 140, '#ffe35a');
+    outlined(g, `${players}/${POD_MAX_PLAYERS}`, w / 2, h * 0.85, 52, '#d6dcff');
   }
 }
 
@@ -805,7 +1074,7 @@ export function buildLobby(): BuiltLobby {
   const curb = stdMat(0xd9d4e6, 0.05, 0.8);
   const wood = stdMat(0xb7793a, 0, 0.8);
   const stone = stdMat(0xbdb6d4, 0.05, 0.75);
-  const gold = stdMat(0xffd21e, 0.75, 0.3);
+  const gold = stdMat(0xffb414, 0.75, 0.25);
   const pole = stdMat(0x2b2b3a, 0.5, 0.5);
   const concrete = stdMat(0xa4a9bd, 0.05, 0.9);
   const wallConcrete = stdMat(0x8e93a8, 0.05, 0.92);
@@ -878,15 +1147,15 @@ export function buildLobby(): BuiltLobby {
   for (let x = -40; x <= 35; x += 3) bollardXs.push(x);
   const bollardZ = (PLAZA_Z + STREET_IN) / 2;
   const bollardMesh = new THREE.InstancedMesh(
-    new THREE.CapsuleGeometry(0.17, 0.62, 4, 10),
-    stdMat(0xd9bb2a, 0.1, 0.55),
+    new THREE.CapsuleGeometry(0.12, 0.81, 4, 10),
+    stdMat(0xf0b828, 0.1, 0.55),
     bollardXs.length * 2,
   );
 
   // ───── ящики и стеллажи ─────
   const crateTex = crateTexture();
   const crateMat = texMat(crateTex);
-  const CRATE = 1.2;
+  const CRATE = 1.45;
   const crateAt = (x: number, y0: number, z: number): void => {
     stat.add(box(CRATE, CRATE, CRATE), crateMat, x, y0 + CRATE / 2, z);
     addCollider(x, z, CRATE, CRATE, y0, y0 + CRATE);
@@ -897,8 +1166,8 @@ export function buildLobby(): BuiltLobby {
       crateAt(x, y0, z);
       return;
     }
-    crateAt(x - 0.65, y0, z);
-    crateAt(x + 0.65, y0, z);
+    crateAt(x - CRATE * 0.51, y0, z);
+    crateAt(x + CRATE * 0.51, y0, z);
     if (n >= 3) crateAt(x, y0 + CRATE, z);
   };
   /** Деревянный стеллаж w×d, высота 2.6, три полки, на нижних — ящики. */
@@ -958,7 +1227,7 @@ export function buildLobby(): BuiltLobby {
   // ящики на самой площади
   crateStack(-13, -11, 3);
   crateStack(-12.5, 10.5, 2);
-  crateStack(23, 11, 3);
+  crateStack(18.5, 12.5, 3);
   crateStack(22, -12, 2);
   crateStack(33.5, 0, 3);
   crateStack(26.5, -3, 1);
@@ -966,36 +1235,23 @@ export function buildLobby(): BuiltLobby {
   // ───── терраса и монумент ─────
   tblock(MON_X - 13, MON_X + 13, -11, 11, 0, 0.25, terraceMat, 1 / 8);
   tblock(MON_X - 10.5, MON_X + 10.5, -8.5, 8.5, 0, 0.5, terraceMat, 1 / 8);
-  // тёмная окантовка плитки на верхней террасе вокруг постамента
-  const ringO = 4.2;
-  const ringT = 0.4;
-  block(MON_X - ringO, MON_X + ringO, -ringO, -ringO + ringT, 0.5, 0.52, darkTile, false);
-  block(MON_X - ringO, MON_X + ringO, ringO - ringT, ringO, 0.5, 0.52, darkTile, false);
-  block(MON_X - ringO, MON_X - ringO + ringT, -ringO, ringO, 0.5, 0.52, darkTile, false);
-  block(MON_X + ringO - ringT, MON_X + ringO, -ringO, ringO, 0.5, 0.52, darkTile, false);
-  // восемь светлых плит вокруг монумента
-  const plates: Array<[number, number]> = [
-    [5.8, 0],
-    [-5.8, 0],
-    [0, 5.8],
-    [0, -5.8],
-    [5.2, 5.2],
-    [-5.2, 5.2],
-    [5.2, -5.2],
-    [-5.2, -5.2],
-  ];
-  for (const [dx, dz] of plates) {
-    stat.add(box(1.95, 0.03, 1.95), darkTile, MON_X + dx, 0.515, dz);
-    stat.add(box(1.7, 0.04, 1.7), whiteTile, MON_X + dx, 0.52, dz);
-  }
-  // двухступенчатый постамент и высокий каменный столб
+  // тёмная каменная рамка вокруг постамента; остальная площадка — чистая брусчатка без плит-заглушек
+  const ringO = 4.4;
+  const ringT = 0.5;
+  block(MON_X - ringO, MON_X + ringO, -ringO, -ringO + ringT, 0.5, 0.53, darkTile, false);
+  block(MON_X - ringO, MON_X + ringO, ringO - ringT, ringO, 0.5, 0.53, darkTile, false);
+  block(MON_X - ringO, MON_X - ringO + ringT, -ringO, ringO, 0.5, 0.53, darkTile, false);
+  block(MON_X + ringO - ringT, MON_X + ringO, -ringO, ringO, 0.5, 0.53, darkTile, false);
+  // трёхступенчатый постамент и стройный каменный столб с золотым поясом
   block(MON_X - 2.7, MON_X + 2.7, -2.7, 2.7, 0.5, 0.9, stone);
-  block(MON_X - 1.9, MON_X + 1.9, -1.9, 1.9, 0.9, 1.3, stone);
+  block(MON_X - 2.0, MON_X + 2.0, -2.0, 2.0, 0.9, 1.3, stone);
+  block(MON_X - 1.4, MON_X + 1.4, -1.4, 1.4, 1.3, 1.6, stone);
   stat.add(box(5.5, 0.08, 5.5), curb, MON_X, 0.92, 0);
-  stat.add(box(3.9, 0.08, 3.9), curb, MON_X, 1.32, 0);
-  stat.add(box(1.5, 3.1, 1.5), stone, MON_X, 1.3 + 1.55, 0);
-  stat.add(box(2.1, 0.35, 2.1), curb, MON_X, 4.4 + 0.175, 0);
-  addCollider(MON_X, 0, 1.5, 1.5, 1.3, 4.75);
+  stat.add(box(4.1, 0.08, 4.1), curb, MON_X, 1.32, 0);
+  stat.add(box(1.25, 3.1, 1.25), stone, MON_X, 1.6 + 1.55, 0);
+  stat.add(box(1.6, 0.14, 1.6), gold, MON_X, 4.45, 0);
+  stat.add(box(1.9, 0.35, 1.9), curb, MON_X, 4.7 + 0.175, 0);
+  addCollider(MON_X, 0, 1.25, 1.25, 1.6, 5.05);
 
   // золотая статуя Камерамена верхом на золотом унитазе (лицом к -Z)
   const statue = new THREE.Group();
@@ -1022,7 +1278,7 @@ export function buildLobby(): BuiltLobby {
   sg.add(box(0.5, 0.25, 0.5), gold, 0, 3.85, 0.3);
   sg.add(cyl(0.04, 0.04, 0.5, 6), gold, 0.4, 3.95, 0.2);
   sg.build(statue, true, false);
-  statue.position.set(MON_X, 4.75, 0);
+  statue.position.set(MON_X, 5.05, 0);
   root.add(statue);
 
   // ───── фонари ─────
@@ -1100,10 +1356,10 @@ export function buildLobby(): BuiltLobby {
   // ───── кирпичные здания ─────
   // стены: [hue, sat, light]; крыши — тёмно-красная черепица
   const wallSpecs: Array<[number, number, number]> = [
-    [10, 60, 62],
-    [8, 52, 58],
-    [14, 56, 66],
-    [8, 44, 44],
+    [14, 58, 46],
+    [12, 56, 44],
+    [16, 58, 48],
+    [12, 46, 38],
   ];
   const roofSpecs: Array<[number, number, number]> = [
     [4, 52, 36],
@@ -1242,15 +1498,15 @@ export function buildLobby(): BuiltLobby {
     const mat = new THREE.MeshStandardNodeMaterial({
       color,
       emissive: color,
-      emissiveIntensity: 1.6,
+      emissiveIntensity: 1,
       transparent: true,
-      opacity: 0.6,
+      opacity: 0.65,
       roughness: 0.4,
       metalness: 0,
       depthWrite: false,
     });
     ownMats.push(mat);
-    pulses.push({ mat, base: 1.6, amp: 0.5, phase: pulses.length * 1.3 });
+    pulses.push({ mat, base: 1, amp: 0.12, phase: pulses.length * 1.3 });
     const geo = new THREE.CircleGeometry(r, 48);
     geo.rotateX(-Math.PI / 2);
     const disc = new THREE.Mesh(geo, mat);
@@ -1325,26 +1581,30 @@ export function buildLobby(): BuiltLobby {
   block(-40.4, -38.6, -6.5, 6.5, 0, 9, wallMetal);
   block(-40.4, -38.6, -6.5, 6.5, 9, 15.1, wallMetal, false);
   for (const wy of [7.6, 8.7]) stat.add(box(0.1, 0.08, 13), tealGlow, -38.55, wy, 0);
-  // арочный тёмный проём по центру с бирюзовым кантом
-  stat.add(archGeo(4.2, 3.3, 0.08), tealGlow, -38.52, STAGE_H, 0, 0, Math.PI / 2, 0);
-  stat.add(archGeo(3.6, 3.3, 0.1), darkMat, -38.5, STAGE_H, 0, 0, Math.PI / 2, 0);
+  // сплошная тёмно-металлическая панель по центру стены (под надпись Summon) с тонким бирюзовым кантом
+  stat.add(box(0.06, 5.4, 7.4), stdMat(0x131a28, 0.7, 0.4), -38.58, 4.2, 0);
+  for (const zz of [-3.7, 3.7]) stat.add(box(0.08, 5.4, 0.08), tealGlow, -38.54, 4.2, zz);
+  for (const py of [1.5, 6.9]) stat.add(box(0.08, 0.08, 7.4), tealGlow, -38.54, py, 0);
 
-  // сабвуферы по бокам: тёмный корпус, восьмиугольные динамики, светящийся кант пульсирует в такт
+  // сабвуферы по бокам: объёмные тёмные корпуса, конусы динамиков, светящийся кант пульсирует в такт
   for (const sz of [-1, 1]) {
-    const cz = sz * 4.7;
-    block(-38.6, -37.6, cz - 1.2, cz + 1.2, 0, 6.4, speakerMat);
-    for (const ez of [-1.2, 1.2]) stat.add(box(0.06, 6.4, 0.08), tealGlow, -37.58, 3.2, cz + ez);
-    stat.add(box(0.06, 0.08, 2.48), tealGlow, -37.58, 6.4, cz);
+    const cz = sz * 4.9;
+    const swH = 7.2;
+    block(-39.0, -37.4, cz - 1.55, cz + 1.55, 0, swH, speakerMat);
+    for (const ez of [-1.55, 1.55]) stat.add(box(0.08, swH, 0.1), tealGlow, -37.38, swH / 2, cz + ez);
+    stat.add(box(0.08, 0.1, 3.2), tealGlow, -37.38, swH, cz);
     for (const [fy, fr] of [
-      [2.3, 0.9],
-      [4.5, 0.65],
+      [2.4, 1.05],
+      [4.9, 0.8],
     ] as Array<[number, number]>) {
-      stat.add(cyl(fr * 0.92, fr * 0.92, 0.1, 8), stageMat, -37.56, fy, cz, 0, 0, Math.PI / 2);
+      // конус динамика: узкий конец утоплен в корпус, широкий смотрит на площадь
+      stat.add(cyl(fr * 0.45, fr * 0.92, 0.35, 8), stageMat, -37.5, fy, cz, 0, 0, Math.PI / 2);
+      stat.add(new THREE.SphereGeometry(fr * 0.28, 10, 8), pole, -37.36, fy, cz);
       const rimGeo = new THREE.TorusGeometry(fr, 0.07, 6, 8);
       rimGeo.rotateZ(Math.PI / 8);
       rimGeo.rotateY(Math.PI / 2);
       const rim = new THREE.Mesh(rimGeo, tealGlow);
-      rim.position.set(-37.53, fy, cz);
+      rim.position.set(-37.33, fy, cz);
       root.add(rim);
       woofers.push(rim);
     }
@@ -1364,6 +1624,21 @@ export function buildLobby(): BuiltLobby {
     lens.rotateX(Math.PI / 2);
     lens.translate(0, 0, 0.68);
     stat.add(lens, lensGlow, lx, 5.6, lz, 0.5, yaw, 0);
+  }
+
+  // две светлые камеры-прожектора по верхним углам экрана (на гребне задней стены)
+  const camWhite = stdMat(0xd7dbe6, 0.4, 0.4);
+  for (const sz of [-1, 1]) {
+    const cz = sz * 6.4;
+    const cy = 15.1;
+    stat.add(cyl(0.16, 0.22, 0.8, 8), pole, -39.2, cy + 0.4, cz);
+    const yaw = Math.PI / 2 + sz * 0.4;
+    stat.add(box(0.9, 0.8, 1.5), camWhite, -39.0, cy + 1.1, cz, 0.35, yaw, 0);
+    stat.add(box(0.5, 0.25, 0.7), camWhite, -39.0, cy + 1.7, cz, 0.35, yaw, 0);
+    const camLens = cyl(0.34, 0.34, 0.12, 12);
+    camLens.rotateX(Math.PI / 2);
+    camLens.translate(0, 0, 0.78);
+    stat.add(camLens, lensGlow, -39.0, cy + 1.1, cz, 0.35, yaw, 0);
   }
 
   // факелы у лестницы
@@ -1399,10 +1674,31 @@ export function buildLobby(): BuiltLobby {
   const boardTex = new THREE.CanvasTexture(boardCv);
   boardTex.colorSpace = THREE.SRGBColorSpace;
   boardTex.anisotropy = 4;
+  // крупная надпись «Summon» + таймер над сценой (на тёмной панели стены)
+  const titleCv = document.createElement('canvas');
+  titleCv.width = 1024;
+  titleCv.height = 320;
+  const titleG = titleCv.getContext('2d');
+  const titleTex = new THREE.CanvasTexture(titleCv);
+  titleTex.colorSpace = THREE.SRGBColorSpace;
+  titleTex.anisotropy = 4;
+  textures.push(titleTex);
+  const titleMat = new THREE.MeshBasicNodeMaterial({ map: titleTex, transparent: true, depthWrite: false, toneMapped: false });
+  ownMats.push(titleMat);
+  const titlePlane = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 2.25), titleMat);
+  titlePlane.position.set(-38.5, 4.6, 0);
+  titlePlane.rotation.y = Math.PI / 2;
+  root.add(titlePlane);
   const redrawBoard = (): void => {
-    if (!boardG) return;
-    drawSummonBoard(boardG, boardCv.width, boardCv.height, getSummonStock(Date.now()));
-    boardTex.needsUpdate = true;
+    const stock = getSummonStock(Date.now());
+    if (boardG) {
+      drawSummonBoard(boardG, boardCv.width, boardCv.height, stock);
+      boardTex.needsUpdate = true;
+    }
+    if (titleG) {
+      drawSummonTitle(titleG, titleCv.width, titleCv.height, stock.resetInSec);
+      titleTex.needsUpdate = true;
+    }
   };
   redrawBoard();
   makeBoard(boardTex, 12, 6.5, -38.45, 11.4, 0, Math.PI / 2, 0, TEAL);
@@ -1480,7 +1776,7 @@ export function buildLobby(): BuiltLobby {
       spinners.push({ mesh: sp, dir });
     }
 
-    // табличка над кругом, повёрнута к центру площади
+    // табличка НАД верхушкой кольца, повёрнута к центру площади
     const toX = MON_X - discX;
     const toZ = -discZ;
     const tex = signTexture(title, css, sub);
@@ -1489,8 +1785,10 @@ export function buildLobby(): BuiltLobby {
     ownMats.push(smat);
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.4), smat);
     sign.rotation.y = Math.atan2(toX, toZ);
-    sign.position.set(discX, 3, discZ);
+    const ringTop = RING_CY + RING_R + 0.28;
+    sign.position.set(ringX, ringTop + 0.4 + 0.7, ringZ);
     root.add(sign);
+    stat.add(box(0.22, 0.4, 0.22), portalMetal, ringX, ringTop + 0.2, ringZ);
 
     // круг на полу (свободен от коллайдеров) и зона-триггер
     floorDisc(discX, 0, discZ, 1.9, color);
@@ -1510,8 +1808,8 @@ export function buildLobby(): BuiltLobby {
       1.8,
     );
   };
-  makePortal('afk', 'afk', 'AFK World', 'Stand in AFK for Free Coins!', -17.5, 9.5, -14, 5.6, 0x19c8ff, '#4fd8ff', true);
-  makePortal('trading', 'trading', 'Trading Plaza', '50 Players', 29.5, 9.5, 25.6, 5.6, 0xffd02a, '#ffd02a', false);
+  makePortal('afk', 'afk', 'AFK World', 'Stand in AFK for Free Coins!', -19, 10.8, -15.6, 7.2, 0x19c8ff, '#4fd8ff', true);
+  makePortal('trading', 'trading', 'Trading Plaza', '50 Players', 31, 10.8, 27.6, 7.2, 0xffd02a, '#ffd02a', false);
 
   // ═════════════ 24 кабинки карт (6 блоков по 4), фасады и билборды ═════════════
   const POD_SIZE = 5.6;
@@ -1541,13 +1839,14 @@ export function buildLobby(): BuiltLobby {
   const cactusMat = stdMat(0x3f8f3a, 0, 0.8);
   const steelMat = stdMat(0x3a3f50, 0.6, 0.45);
   const hazardYellow = stdMat(0xe8c020, 0.1, 0.6);
-  const labWall = stdMat(0xe4e8f2, 0.1, 0.55);
+  const labWall = stdMat(0x2b3547, 0.45, 0.65);
   const dkRed = stdMat(0x140609, 0.3, 0.7);
   const spikeMat = stdMat(0x7a0f1c, 0.3, 0.6);
   const pinkStrip = stdMat(0xe65a78, 0.1, 0.6);
   const blueNeon = glowMat(0x2fa8ff, 2);
   const redNeon = glowMat(0xff3b2a, 1.8);
-  const labPanel = glowMat(0xb8f0ff, 1.4);
+  const labPanelDark = stdMat(0x3a4a66, 0.5, 0.55);
+  const labNeon = glowMat(0x5fd6ee, 0.8);
   const endlessNeon = glowMat(0xff2233, 1.8);
   const podLabelGeo = new THREE.PlaneGeometry(4.4, 2.2);
 
@@ -1561,7 +1860,7 @@ export function buildLobby(): BuiltLobby {
       kind: 'soon',
       soonTitle: 'Desert',
       theme: 'desert',
-      board: closedBoardTexture('Desert', '#e0b85a', '#8a5a1e', '#fff1b0'),
+      board: closedBoardTexture('desert', 'Desert', '#fff1b0'),
       neon: 0xffc84a,
     },
     {
@@ -1595,7 +1894,7 @@ export function buildLobby(): BuiltLobby {
       kind: 'soon',
       soonTitle: 'Toilet HQ',
       theme: 'hq',
-      board: closedBoardTexture('Toilet HQ', '#8a1c14', '#2a0a0a', '#ffb199'),
+      board: closedBoardTexture('hq', 'Toilet HQ', '#ffb199'),
       neon: 0xff3b2a,
     },
     {
@@ -1606,7 +1905,7 @@ export function buildLobby(): BuiltLobby {
       kind: 'soon',
       soonTitle: 'Toilet Lab',
       theme: 'lab',
-      board: closedBoardTexture('Toilet Lab', '#2c6f8f', '#10263a', '#b8f0ff'),
+      board: closedBoardTexture('lab', 'Toilet Lab', '#b8f0ff'),
       neon: 0x7fe8ff,
     },
     {
@@ -1654,7 +1953,7 @@ export function buildLobby(): BuiltLobby {
     const lmat = new THREE.MeshBasicNodeMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false });
     ownMats.push(lmat);
     const label = new THREE.Mesh(podLabelGeo, lmat);
-    label.position.set(x, POD_TOP + 2.6, z - fwd * 2.2);
+    label.position.set(x, POD_TOP + 3.2, z - fwd * 2.2);
     label.rotation.y = fwd > 0 ? 0 : Math.PI;
     root.add(label);
 
@@ -1741,10 +2040,11 @@ export function buildLobby(): BuiltLobby {
       }
       case 'lab': {
         block(x0, x1, z0, z1, POD_BASE, top, labWall);
-        strip(FACADE_HW * 2 - 2, 0.9, cx, POD_BASE + 2.0, labPanel);
+        strip(FACADE_HW * 2 - 2, 0.9, cx, POD_BASE + 2.0, labPanelDark);
         for (let i = -4; i <= 4; i++) strip(0.12, 1.0, cx + i * 2.6, POD_BASE + 2.0, steelMat);
-        strip(FACADE_HW * 2, 0.12, cx, top - 0.12, tealGlow);
-        strip(FACADE_HW * 2, 0.12, cx, POD_BASE + 0.4, tealGlow);
+        strip(FACADE_HW * 2, 0.07, cx, top - 0.12, labNeon);
+        strip(FACADE_HW * 2, 0.07, cx, POD_BASE + 0.4, labNeon);
+        strip(FACADE_HW * 2 - 2, 0.05, cx, POD_BASE + 2.5, labNeon);
         for (const ax of [-7, 6]) stat.add(box(2.4, 1.0, 1.4), labWall, cx + ax, top + 0.5, zc);
         stat.add(cyl(0.06, 0.06, 2.6, 6), steelMat, cx, top + 1.3, zc);
         break;
@@ -1848,8 +2148,8 @@ export function buildLobby(): BuiltLobby {
   for (const sz of [-1, 1]) {
     for (const bx of bollardXs) {
       const bz = sz * bollardZ;
-      bollardMesh.setMatrixAt(bn++, m.compose(p.set(bx, 0.18 + 0.48, bz), q, sc));
-      addCollider(bx, bz, 0.34, 0.34, 0, 1.1);
+      bollardMesh.setMatrixAt(bn++, m.compose(p.set(bx, 0.18 + 0.525, bz), q, sc));
+      addCollider(bx, bz, 0.28, 0.28, 0, 1.25);
     }
   }
   bollardMesh.castShadow = true;

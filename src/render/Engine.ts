@@ -24,14 +24,14 @@ interface LightingConfig {
 
 const LIGHTING: Record<LightingPreset, LightingConfig> = {
   day: {
-    background: 0xbfe6ff,
-    hemiSky: 0xbfe0ff,
-    hemiGround: 0x6a8a4a,
-    hemiIntensity: 1.15,
+    background: 0xcbeeff,
+    hemiSky: 0xd6eeff,
+    hemiGround: 0x7a7e6e,
+    hemiIntensity: 1.25,
     sunColor: 0xfff1d6,
-    sunIntensity: 2.1,
+    sunIntensity: 2.3,
     sunOffset: [22, 34, 14],
-    exposure: 0.98,
+    exposure: 1.0,
     envIntensity: 0.75,
     sky: 'day',
   },
@@ -300,7 +300,7 @@ export class Engine {
     const aspect = w / h;
     this.camera.aspect = aspect;
     // В портретной ориентации расширяем FOV, чтобы карта помещалась по ширине.
-    this.camera.fov = aspect < 1 ? 64 : 50;
+    this.camera.fov = aspect < 1 ? 68 : 58;
     this.camera.updateProjectionMatrix();
   }
 

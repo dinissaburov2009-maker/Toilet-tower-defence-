@@ -8,7 +8,7 @@ import { GeoBatch, disposeGeometries, glowMat, stdMat } from './GeoBatch';
  * со своим слитым мешем (GeoBatch): 6 частей, ~8 draw call'ов на весь аватар.
  *
  * Анимации (процедурные, Zero-GC): Idle, Walk/Run, Jump/Fall.
- * Рост аватара ≈ 2.0 единицы мира.
+ * Рост аватара ≈ 2.4 единицы мира (общий масштаб риг-группы RIG_SCALE = 1.2).
  */
 
 const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
@@ -23,6 +23,9 @@ const PANTS = 0x1c2236;
 const SHOE = 0x0f0f14;
 const HAIR = 0x3a2412;
 const PACK = 0x23232b;
+
+/** Общий масштаб модели: более крупный и плотный Roblox R15-силуэт. */
+const RIG_SCALE = 1.2;
 
 const HIP_Y = 0.8;
 const SHOULDER_Y = 0.62; // относительно body-группы
@@ -47,6 +50,7 @@ export class PlayerRig {
   private air = 0;
 
   constructor() {
+    this.root.scale.setScalar(RIG_SCALE);
     this.root.add(this.body);
     this.root.add(this.legL);
     this.root.add(this.legR);
@@ -59,9 +63,12 @@ export class PlayerRig {
 
     this.legL.position.set(-0.17, HIP_Y, 0);
     this.legR.position.set(0.17, HIP_Y, 0);
-    this.armL.position.set(-0.46, SHOULDER_Y, 0);
-    this.armR.position.set(0.46, SHOULDER_Y, 0);
+    // плечи чуть шире, торс плотнее, голова-кепка крупнее (scale.y торса анимируется в update — трогаем только X)
+    this.armL.position.set(-0.5, SHOULDER_Y, 0);
+    this.armR.position.set(0.5, SHOULDER_Y, 0);
     this.head.position.set(0, 0.7, 0);
+    this.torso.scale.x = 1.08;
+    this.head.scale.setScalar(1.1);
 
     this.buildTorso();
     this.buildHead();
@@ -232,5 +239,5 @@ function white(): THREE.MeshStandardNodeMaterial {
   return stdMat(WHITE, 0.05, 0.6);
 }
 
-export const PLAYER_HEIGHT = 2.0;
-export const PLAYER_RADIUS = 0.38;
+export const PLAYER_HEIGHT = 2.4;
+export const PLAYER_RADIUS = 0.46;

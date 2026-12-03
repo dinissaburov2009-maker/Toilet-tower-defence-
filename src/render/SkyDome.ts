@@ -23,7 +23,7 @@ interface SkyColors {
 }
 
 const SKY_PRESETS: Record<SkyPreset, SkyColors> = {
-  day: { zenith: 0x1f6fe0, mid: 0x4aa3f5, horizon: 0xbfe6ff, sun: 0xfffbe0, sunGlow: 0xffe9a8, cloud: 0xffffff },
+  day: { zenith: 0x1678e8, mid: 0x4db5ff, horizon: 0xcbeeff, sun: 0xfffbe0, sunGlow: 0xffe9a8, cloud: 0xffffff },
   dusk: { zenith: 0x2a2a78, mid: 0xc4607a, horizon: 0xffb27a, sun: 0xfff0c0, sunGlow: 0xff9a5a, cloud: 0xffd6c0 },
   neon: { zenith: 0x070320, mid: 0x1a0b4d, horizon: 0x5b2bb0, sun: 0xb9a8ff, sunGlow: 0x7a4dff, cloud: 0x6a4fd0 },
 };
@@ -144,7 +144,7 @@ export class SkyDome {
     (this.uSunGlow.value as THREE.Color).set(c.sunGlow);
     this.cloudMat.color.set(c.cloud);
     this.cloudCover = preset === 'neon' ? 0.6 : 1;
-    this.cloudMat.opacity = preset === 'neon' ? 0.5 : 0.92;
+    this.cloudMat.opacity = preset === 'neon' ? 0.5 : preset === 'day' ? 1 : 0.92;
   }
 
   /** Задать направление солнца (синхронно с DirectionalLight). */

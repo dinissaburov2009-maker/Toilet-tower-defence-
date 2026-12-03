@@ -75,14 +75,14 @@ export class PlayerController {
 
   // камера
   yaw = Math.PI;
-  pitch = 0.42;
-  distance = 9;
-  minDistance = 3.5;
-  maxDistance = 26;
+  pitch = 0.27;
+  distance = 5.6;
+  minDistance = 2.5;
+  maxDistance = 18;
   minPitch = 0.06;
-  maxPitch = 1.36;
+  maxPitch = 1.25;
   /** Высота точки, на которую смотрит камера (грудь). */
-  chestHeight = 1.5;
+  chestHeight = 1.78;
 
   grounded = true;
 
