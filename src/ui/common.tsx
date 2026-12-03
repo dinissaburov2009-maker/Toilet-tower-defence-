@@ -156,10 +156,16 @@ interface ModalProps {
   footer?: ReactNode;
   /** Блок справа от рамки (на узком экране его нужно продублировать внутри). */
   side?: ReactNode;
+  /** Вкладки, торчащие слева снаружи рамки (Your Units!, Index!). */
+  left?: ReactNode;
+  /** Доп. класс панели снизу (например, прозрачная подложка у Your Units!). */
+  footerClass?: string;
+  /** Доп. класс карточки (например, белая панель Quests!). */
+  cardClass?: string;
 }
 
 /** Полноэкранная комикс-модалка: заголовок на верхнем левом краю, красный ✕ за углом, скролл только в теле. */
-export function Modal({ title, onClose, children, wide, lockBackdrop, sub, footer, side }: ModalProps) {
+export function Modal({ title, onClose, children, wide, lockBackdrop, sub, footer, side, left, footerClass, cardClass }: ModalProps) {
   return (
     <div
       className="lb-modal"
@@ -170,7 +176,7 @@ export function Modal({ title, onClose, children, wide, lockBackdrop, sub, foote
         }
       }}
     >
-      <div className={`lb-card ${wide ? 'wide' : ''}`} role="dialog" aria-label={title}>
+      <div className={`lb-card ${wide ? 'wide' : ''} ${cardClass ?? ''}`} role="dialog" aria-label={title}>
         <div className="lb-card-head">
           <h2>{title}</h2>
           {sub !== undefined && sub !== null && <span className="lb-card-sub">{sub}</span>}
@@ -186,7 +192,8 @@ export function Modal({ title, onClose, children, wide, lockBackdrop, sub, foote
           <XMark />
         </button>
         <div className="lb-card-body">{children}</div>
-        {footer !== undefined && footer !== null && <div className="lb-card-foot">{footer}</div>}
+        {footer !== undefined && footer !== null && <div className={`lb-card-foot ${footerClass ?? ''}`}>{footer}</div>}
+        {left !== undefined && left !== null && <div className="lb-card-left">{left}</div>}
         {side !== undefined && side !== null && <div className="lb-card-side">{side}</div>}
       </div>
     </div>

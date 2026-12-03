@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { UNITS, unitsByRarity } from '../core/data/units';
+import { unitsByRarity } from '../core/data/units';
 import { sound } from '../audio/SoundEngine';
 import {
   BOOSTERS,
@@ -16,17 +16,18 @@ import {
   type SummonResult,
 } from '../store/metaStore';
 import { CrateReveal } from './CrateReveal';
-import { Modal, RARITIES, RARITY_NAMES, fmtNum, uiClick } from './common';
+import { CoinIcon, GemIcon, Modal, RARITIES, dec, fmtNum } from './common';
+import { UnitIcon } from './Portrait';
 import './units.css';
 
 /**
- * Exclusive Shop!: вкладки Crates / Boosters / Daily & Codes.
- *  - Injured Titan Crate (600 / 1800 / 6000 Gems) и Exclusive Spider Crate (100 / 300 / 1000 Gems) — только за Gems, Buy 1 / 3 / 10;
- *  - бустеры 2x Coins / 2x Luck — за монеты или гемы (активация — Your Units! -> Items);
- *  - ежедневная награда и промокоды (PEAK2026, TITAN, SKIBIDI).
+ * Exclusive Shop!: одна прокручиваемая голубая панель с карточками:
+ *  - Injured Titan Crate (сине-голубая; Buy 1 / 3 / 10: 600 / 1800 / 6000 Gems) и Exclusive Spider Crate (фиолетовая; 100 / 300 / 1000 Gems)
+ *    с превью юнитов и шансами по редкостям;
+ *  - Potions: Coin Boost 2x и Luck Boost 2x за Coins или Gems (активация — Your Units! -> Items);
+ *  - Daily & Codes: ежедневная награда и промокоды (PEAK2026, TITAN, SKIBIDI).
  */
 
-type Tab = 'crates' | 'boosters' | 'daily';
 const SHOP_CRATES: CrateKind[] = ['titan', 'spider'];
 const COUNTS: CrateCount[] = [1, 3, 10];
 
@@ -39,7 +40,7 @@ function yesterdayKey(): string {
 function Gem({ amount }: { amount: number }) {
   return (
     <span className="sc-money">
-      <span className="cx-gem" />
+      <GemIcon size={20} />
       {fmtNum(amount)}
     </span>
   );
@@ -48,7 +49,7 @@ function Gem({ amount }: { amount: number }) {
 function Coin({ amount }: { amount: number }) {
   return (
     <span className="sc-money">
-      <span className="cx-coin">$</span>
+      <CoinIcon size={20} />
       {fmtNum(amount)}
     </span>
   );
@@ -69,8 +70,6 @@ export function ShopModal({ onClose }: Props) {
   const claimDaily = useMetaStore((s) => s.claimDaily);
   const redeemCode = useMetaStore((s) => s.redeemCode);
 
-  const [tab, setTab] = useState<Tab>('crates');
-  const [crate, setCrate] = useState<CrateKind>('titan');
   const [results, setResults] = useState<SummonResult[] | null>(null);
   const [last, setLast] = useState<{ crate: CrateKind; count: CrateCount }>({ crate: 'titan', count: 1 });
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -85,7 +84,7 @@ export function ShopModal({ onClose }: Props) {
     const r = summon(count, Math.random, c);
     if (!r) {
       sound.play('hit');
-      setMsg({ ok: false, text: 'Не хватает Gems. Награды — во вкладке Daily и в Quests.' });
+      setMsg({ ok: false, text: 'Not enough Gems. Earn more from Daily rewards and Quests.' });
       return;
     }
     sound.play('summon');
@@ -98,11 +97,11 @@ export function ShopModal({ onClose }: Props) {
     sound.unlock();
     if (!buyBooster(kind, currency, 1)) {
       sound.play('hit');
-      setMsg({ ok: false, text: currency === 'coins' ? 'Не хватает Coins.' : 'Не хватает Gems.' });
+      setMsg({ ok: false, text: currency === 'coins' ? 'Not enough Coins.' : 'Not enough Gems.' });
       return;
     }
     sound.play('coin');
-    setMsg({ ok: true, text: `${BOOSTERS[kind].name} куплен. Активируй в Units -> Items.` });
+    setMsg({ ok: true, text: `${BOOSTERS[kind].name} bought. Activate it in Units -> Items.` });
   };
 
   const onClaim = (): void => {
@@ -113,7 +112,7 @@ export function ShopModal({ onClose }: Props) {
       return;
     }
     sound.play('coin');
-    setMsg({ ok: true, text: `Получено: +$${fmtNum(r.coins)} и ${fmtNum(r.gems)} Gems · серия ${r.streak}` });
+    setMsg({ ok: true, text: `Claimed: +$${fmtNum(r.coins)} and ${fmtNum(r.gems)} Gems · streak ${r.streak}` });
   };
 
   const onRedeem = (): void => {
@@ -124,12 +123,12 @@ export function ShopModal({ onClose }: Props) {
       const parts: string[] = [];
       if (r.reward.coins > 0) parts.push(`+$${fmtNum(r.reward.coins)}`);
       if (r.reward.gems > 0) parts.push(`+${fmtNum(r.reward.gems)} Gems`);
-      setMsg({ ok: true, text: `Код принят: ${parts.join(' ')}` });
+      setMsg({ ok: true, text: `Code accepted: ${parts.join(' ')}` });
       setCode('');
       return;
     }
     sound.play('hit');
-    setMsg({ ok: false, text: r.reason === 'used' ? 'Этот код уже использован.' : r.reason === 'empty' ? 'Введи код.' : 'Такого кода нет.' });
+    setMsg({ ok: false, text: r.reason === 'used' ? 'This code was already used.' : r.reason === 'empty' ? 'Enter a code.' : 'Unknown code.' });
   };
 
   // ───────── результат открытия ящика ─────────
@@ -140,7 +139,7 @@ export function ShopModal({ onClose }: Props) {
         <CrateReveal
           results={results}
           onBack={() => setResults(null)}
-          againLabel={`Ещё x${last.count}`}
+          againLabel={`Again x${last.count}`}
           againDisabled={gems < crateCost(def, last.count)}
           onAgain={() => buyCrate(last.crate, last.count)}
         />
@@ -148,166 +147,114 @@ export function ShopModal({ onClose }: Props) {
     );
   }
 
-  const def = CRATES[crate];
-  const tabBtn = (id: Tab, label: string, cls: string): ReactNode => (
-    <button
-      type="button"
-      className={`cx-btn ${cls} ${tab === id ? 'yu-on' : ''}`}
-      onClick={() => {
-        uiClick();
-        setTab(id);
-        setMsg(null);
-      }}
-    >
-      {label}
-    </button>
-  );
+  const crateCard = (c: CrateKind): ReactNode => {
+    const def = CRATES[c];
+    const rows = RARITIES.filter((r) => def.chance[r] > 0);
+    return (
+      <div key={c} className={`sh-crate ${c}`}>
+        <div className="sh-crate-name">{def.name}</div>
+        <div className="sh-prev">
+          {rows.map((r) => {
+            const first = unitsByRarity(r)[0];
+            return (
+              <div key={r} className={`sh-prev-i r-${r}`}>
+                {first ? <UnitIcon id={first} size={50} /> : <div className="sh-prev-q">?</div>}
+                <b>{dec(def.chance[r])}%</b>
+              </div>
+            );
+          })}
+        </div>
+        <div className="sh-buy">
+          {COUNTS.map((n) => (
+            <button key={n} type="button" className="cx-btn green" disabled={gems < crateCost(def, n)} onClick={() => buyCrate(c, n)}>
+              <span>Buy {n}:</span>
+              <small>
+                <Gem amount={crateCost(def, n)} />
+              </small>
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  };
 
   return (
-    <Modal title="Exclusive Shop!" onClose={onClose} wide>
-      <div className="yu">
-        <div className="yu-tabs">
-          {tabBtn('crates', 'Crates', 'purple')}
-          {tabBtn('boosters', 'Boosters', 'orange')}
-          {tabBtn('daily', 'Daily', 'green')}
-        </div>
-
-        <div className="yu-main">
-          <div className="sc-bal">
-            <div className="cx-pill">
-              <span className="cx-coin">$</span>
-              {fmtNum(coins)}
-            </div>
-            <div className="cx-pill">
-              <span className="cx-gem" />
-              {fmtNum(gems)}
-            </div>
+    <Modal title="Exclusive Shop!" onClose={onClose} wide cardClass="sh-win">
+      <div className="sh">
+        <div className="sh-bal">
+          <div className="cx-pill">
+            <CoinIcon size={22} />
+            {fmtNum(coins)}
           </div>
-
-          {tab === 'crates' && (
-            <>
-              <div className="sc-crates">
-                {SHOP_CRATES.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    className={`sc-crate ${c} ${crate === c ? 'on' : ''}`}
-                    onClick={() => {
-                      uiClick();
-                      setCrate(c);
-                      setMsg(null);
-                    }}
-                  >
-                    <span className="box" />
-                    {CRATES[c].name}
-                    <small>
-                      <Gem amount={CRATES[c].cost} />
-                    </small>
-                  </button>
-                ))}
-              </div>
-
-              <div className="sc-zone">
-                <div className="lh-sec">Шансы — {def.name}</div>
-                {RARITIES.filter((r) => def.chance[r] > 0).map((r) => (
-                  <div key={r} className={`sc-rate r-${r}`} title={unitsByRarity(r).map((id) => UNITS[id].name).join(', ')}>
-                    <b>{RARITY_NAMES[r]}</b>
-                    <span>{def.chance[r]}%</span>
-                  </div>
-                ))}
-                <div className="sc-note">
-                  Возможные юниты: {RARITIES.filter((r) => def.chance[r] > 0).flatMap((r) => unitsByRarity(r).map((id) => UNITS[id].name)).join(', ')}. Дубликат сразу продаётся в монеты.
-                </div>
-              </div>
-
-              <div className="sh-buy">
-                {COUNTS.map((n) => (
-                  <button key={n} type="button" className={`cx-btn ${n === 10 ? 'yellow' : 'green'}`} disabled={gems < crateCost(def, n)} onClick={() => buyCrate(crate, n)}>
-                    Buy {n}
-                    <small>
-                      <Gem amount={crateCost(def, n)} />
-                    </small>
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-
-          {tab === 'boosters' && (
-            <div className="sh-list">
-              {BOOSTER_KINDS.map((k) => {
-                const b = BOOSTERS[k];
-                return (
-                  <div key={k} className="sh-item">
-                    <div className="sh-item-info">
-                      <b>{b.name}</b>
-                      <span>
-                        {b.desc} · {BOOSTER_MINUTES} минут
-                      </span>
-                      <span>В запасе: {boosters[k]}</span>
-                    </div>
-                    <div className="sh-item-buy">
-                      <button type="button" className="cx-btn green" disabled={coins < b.coinCost} onClick={() => buyBoost(k, 'coins')}>
-                        <Coin amount={b.coinCost} />
-                      </button>
-                      <button type="button" className="cx-btn blue" disabled={gems < b.gemCost} onClick={() => buyBoost(k, 'gems')}>
-                        <Gem amount={b.gemCost} />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-              <div className="yu-hint">Активация и таймеры — Units -&gt; Items.</div>
-            </div>
-          )}
-
-          {tab === 'daily' && (
-            <>
-              <div className="sc-zone">
-                <div className="lh-sec">Ежедневная награда</div>
-                <div className="sh-daily">
-                  <div>
-                    <div className="sh-streak">Серия: {dailyStreak} дн.</div>
-                    <div className="sc-note">
-                      {claimable ? 'Сегодня' : 'Следующая'}: ${fmtNum(preview.coins)} + {fmtNum(preview.gems)} Gems
-                    </div>
-                  </div>
-                  <button type="button" className="cx-btn green" disabled={!claimable} onClick={onClaim}>
-                    {claimable ? 'Claim' : 'Завтра'}
-                  </button>
-                </div>
-              </div>
-
-              <div className="sc-zone">
-                <div className="lh-sec">Промокод</div>
-                <div className="sh-code">
-                  <input
-                    className="yu-search"
-                    value={code}
-                    maxLength={24}
-                    placeholder="Введи код"
-                    autoCapitalize="characters"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    enterKeyHint="done"
-                    onChange={(e) => {
-                      setCode(e.target.value);
-                      setMsg(null);
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') onRedeem();
-                    }}
-                  />
-                  <button type="button" className="cx-btn yellow" onClick={onRedeem}>
-                    Redeem
-                  </button>
-                </div>
-              </div>
-            </>
-          )}
-
-          {msg && <div className={`lh-box sh-msg ${msg.ok ? 'good' : 'bad'}`}>{msg.text}</div>}
+          <div className="cx-pill">
+            <GemIcon size={22} />
+            {fmtNum(gems)}
+          </div>
         </div>
+
+        <div className="sh-crates">{SHOP_CRATES.map(crateCard)}</div>
+
+        <div className="sh-sec">Potions</div>
+        <div className="sh-potions">
+          {BOOSTER_KINDS.map((k) => {
+            const b = BOOSTERS[k];
+            return (
+              <div key={k} className={`sh-potion ${k}`}>
+                <div className="sh-potion-name">{k === 'coins' ? 'Coin Boost 2x' : 'Luck Boost 2x'}</div>
+                <div className="sh-potion-sub">
+                  {BOOSTER_MINUTES} min · In stock: {boosters[k]}
+                </div>
+                <div className="sh-potion-buy">
+                  <button type="button" className="cx-btn yellow" disabled={coins < b.coinCost} onClick={() => buyBoost(k, 'coins')}>
+                    <Coin amount={b.coinCost} />
+                  </button>
+                  <button type="button" className="cx-btn blue" disabled={gems < b.gemCost} onClick={() => buyBoost(k, 'gems')}>
+                    <Gem amount={b.gemCost} />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="sh-sec">Daily &amp; Codes</div>
+        <div className="sh-daily-card">
+          <div className="sh-daily">
+            <div>
+              <div className="sh-streak">Streak: {dailyStreak} d</div>
+              <div className="sc-note">
+                {claimable ? 'Today' : 'Next'}: ${fmtNum(preview.coins)} + {fmtNum(preview.gems)} Gems
+              </div>
+            </div>
+            <button type="button" className="cx-btn green" disabled={!claimable} onClick={onClaim}>
+              {claimable ? 'Claim' : 'Tomorrow'}
+            </button>
+          </div>
+          <div className="sh-code">
+            <input
+              className="yu-search"
+              value={code}
+              maxLength={24}
+              placeholder="Enter code"
+              autoCapitalize="characters"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="done"
+              onChange={(e) => {
+                setCode(e.target.value);
+                setMsg(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') onRedeem();
+              }}
+            />
+            <button type="button" className="cx-btn yellow" onClick={onRedeem}>
+              Redeem
+            </button>
+          </div>
+        </div>
+
+        {msg && <div className={`sh-msg ${msg.ok ? 'good' : 'bad'}`}>{msg.text}</div>}
       </div>
     </Modal>
   );

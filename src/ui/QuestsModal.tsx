@@ -1,14 +1,15 @@
-import { useMemo, useState } from 'react';
-import { QUESTS, isQuestDone, questValue, type QuestDef } from '../core/data/quests';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { QUESTS, questsByPeriod, type QuestDef, type QuestPeriod } from '../core/data/quests';
 import { sound } from '../audio/SoundEngine';
-import { BOOSTERS, useMetaStore } from '../store/metaStore';
-import { Modal, fmtNum, uiClick } from './common';
+import { BOOSTERS, questResetIn, useMetaStore } from '../store/metaStore';
+import { CoinIcon, GemIcon, Modal, fmtNum, uiClick } from './common';
 import './units.css';
 
 /**
- * Quests!: реальные квесты с прогресс-барами и кнопкой Claim.
- * Прогресс считается из статистики профиля (убийства, пройденные волны, победы, призывы,
- * лучшая волна Endless, коллекция). Награда: Coins, Gems, очки ранга, бустеры.
+ * Quests!: белая панель с двумя секциями.
+ *  - Daily (Resets in HH:MM:SS) — синяя карточка, Weekly (Resets in Xd HH:MM:SS) — зелёная.
+ *  - Строка квеста: название, награда с иконкой гема, прогресс «0/500»; когда готово — кнопка Claim.
+ * Прогресс Daily/Weekly считается от начала периода (metaStore.questBase), по истечении периода квесты обнуляются.
  */
 
 /** Сколько квестов можно забрать прямо сейчас (для красной точки в HUD). */
@@ -17,21 +18,52 @@ export function useClaimableQuests(): number {
   const bestEndless = useMetaStore((s) => s.bestEndless);
   const owned = useMetaStore((s) => s.owned);
   const claimed = useMetaStore((s) => s.questsClaimed);
-  const questInput = useMetaStore((s) => s.questInput);
-  return useMemo(() => {
-    const input = questInput();
-    return QUESTS.filter((q) => !claimed[q.id] && isQuestDone(q, input)).length;
-  }, [questInput, stats, bestEndless, owned.length, claimed]);
+  const questBase = useMetaStore((s) => s.questBase);
+  const questProgress = useMetaStore((s) => s.questProgress);
+  const rollQuests = useMetaStore((s) => s.rollQuests);
+
+  useEffect(() => {
+    rollQuests();
+  }, [rollQuests, stats]);
+
+  return useMemo(
+    () => QUESTS.filter((q) => !claimed[q.id] && questProgress(q) >= q.target).length,
+    // stats / bestEndless / owned / questBase подписывают на изменения, сам прогресс считает стор
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [questProgress, stats, bestEndless, owned.length, claimed, questBase],
+  );
 }
 
-function rewardChips(q: QuestDef): string[] {
+const shortNum = (n: number): string => (n >= 1000 && n % 1000 === 0 ? `${n / 1000}k` : fmtNum(n));
+
+function fmtReset(ms: number, period: QuestPeriod): string {
+  const t = Math.max(0, Math.floor(ms / 1000));
+  const d = Math.floor(t / 86400);
+  const h = String(Math.floor((t % 86400) / 3600)).padStart(2, '0');
+  const m = String(Math.floor((t % 3600) / 60)).padStart(2, '0');
+  const s = String(t % 60).padStart(2, '0');
+  return period === 'weekly' && d > 0 ? `${d}d ${h}:${m}:${s}` : `${String(Math.floor(t / 3600)).padStart(2, '0')}:${m}:${s}`;
+}
+
+function rewardNodes(q: QuestDef): ReactNode {
   const r = q.reward;
-  const out: string[] = [];
-  if (r.coins) out.push(`$${fmtNum(r.coins)}`);
-  if (r.gems) out.push(`${fmtNum(r.gems)} Gems`);
-  if (r.xp) out.push(`${r.xp} XP`);
-  if (r.booster) out.push(`${r.booster.count}x ${BOOSTERS[r.booster.kind].name}`);
-  return out;
+  return (
+    <span className="qs-rew">
+      {r.gems !== undefined && r.gems > 0 && (
+        <span className="qs-rew-i">
+          <GemIcon size={22} />
+          {r.gems}
+        </span>
+      )}
+      {r.coins !== undefined && r.coins > 0 && (
+        <span className="qs-rew-i">
+          <CoinIcon size={22} />
+          {fmtNum(r.coins)}
+        </span>
+      )}
+      {r.booster && <span className="qs-rew-i">{`${r.booster.count}x ${BOOSTERS[r.booster.kind].name}`}</span>}
+    </span>
+  );
 }
 
 interface Props {
@@ -43,81 +75,76 @@ export function QuestsModal({ onClose }: Props) {
   const bestEndless = useMetaStore((s) => s.bestEndless);
   const owned = useMetaStore((s) => s.owned);
   const claimed = useMetaStore((s) => s.questsClaimed);
+  const questBase = useMetaStore((s) => s.questBase);
   const claimQuest = useMetaStore((s) => s.claimQuest);
-  const questInput = useMetaStore((s) => s.questInput);
+  const questProgress = useMetaStore((s) => s.questProgress);
+  const rollQuests = useMetaStore((s) => s.rollQuests);
   const [msg, setMsg] = useState('');
+  const [now, setNow] = useState(() => new Date());
 
-  // stats / bestEndless / owned подписывают окно на изменения; сам снимок считает стор.
-  const input = useMemo(() => questInput(), [questInput, stats, bestEndless, owned.length]);
+  useEffect(() => {
+    rollQuests();
+    const id = window.setInterval(() => {
+      setNow(new Date());
+      rollQuests();
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [rollQuests]);
 
-  // сначала готовые к получению, затем в процессе (ближе к цели — выше), забранные — внизу
-  const sorted = [...QUESTS].sort((a, b) => {
-    const rank = (q: QuestDef): number => (claimed[q.id] ? 2 : isQuestDone(q, input) ? 0 : 1);
-    const ra = rank(a);
-    const rb = rank(b);
-    if (ra !== rb) return ra - rb;
-    if (ra === 1) return questValue(b.stat, input) / b.target - questValue(a.stat, input) / a.target;
-    return 0;
-  });
-
-  const claimable = sorted.filter((q) => !claimed[q.id] && isQuestDone(q, input)).length;
-  const doneCount = QUESTS.filter((q) => claimed[q.id]).length;
+  const progress = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const q of QUESTS) out[q.id] = questProgress(q);
+    return out;
+    // stats / bestEndless / owned / questBase подписывают окно на изменения; сам прогресс считает стор
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [questProgress, stats, bestEndless, owned.length, questBase, claimed]);
 
   const onClaim = (q: QuestDef): void => {
     sound.unlock();
-    const got = claimQuest(q.id);
-    if (!got) {
+    if (!claimQuest(q.id)) {
       sound.play('hit');
       return;
     }
     sound.play('upgrade');
-    setMsg(`Награда получена: ${rewardChips(q).join(' · ')}`);
+    setMsg(`${q.title}: reward claimed`);
   };
 
-  return (
-    <Modal title="Quests!" onClose={onClose} wide>
-      <div className="qs">
-        <div className="yu-hint">
-          Выполнено: {doneCount}/{QUESTS.length}
-          {claimable > 0 ? ` · можно забрать: ${claimable}` : ''}
-        </div>
-        {msg && <div className="lh-box sh-msg good">{msg}</div>}
-        <div className="qs-list">
-          {sorted.map((q) => {
-            const val = Math.min(q.target, questValue(q.stat, input));
-            const done = isQuestDone(q, input);
-            const got = claimed[q.id] === true;
-            return (
-              <div key={q.id} className={`qs-row ${got ? 'got' : done ? 'rdy' : ''}`}>
-                <div className="qs-info">
-                  <b>{q.title}</b>
-                  <div className="qs-bar">
-                    <div style={{ width: `${Math.round((val / q.target) * 100)}%` }} />
-                    <span>
-                      {fmtNum(val)} / {fmtNum(q.target)}
-                    </span>
-                  </div>
-                  <div className="qs-rew">
-                    {rewardChips(q).map((c) => (
-                      <i key={c}>{c}</i>
-                    ))}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className={`cx-btn ${got ? 'gray' : 'green'}`}
-                  disabled={got || !done}
-                  onClick={() => {
-                    uiClick();
-                    onClaim(q);
-                  }}
-                >
-                  {got ? '✓' : 'Claim'}
+  const section = (period: QuestPeriod, title: string, cls: string): ReactNode => (
+    <>
+      <div className="qs-title">{title}</div>
+      <div className="qs-reset">Resets in {fmtReset(questResetIn(period, now), period)}</div>
+      <div className={`qs-card ${cls}`}>
+        {questsByPeriod(period).map((q) => {
+          const val = Math.min(q.target, progress[q.id] ?? 0);
+          const got = claimed[q.id] === true;
+          const done = val >= q.target;
+          return (
+            <div key={q.id} className="qs-line">
+              <span className="qs-name">{q.title}</span>
+              {rewardNodes(q)}
+              {done && !got ? (
+                <button type="button" className="qs-claim" onClick={() => { uiClick(); onClaim(q); }}>
+                  Claim
                 </button>
-              </div>
-            );
-          })}
-        </div>
+              ) : (
+                <span className={`qs-prog ${got ? 'got' : ''}`}>
+                  <span className="qs-fill" style={{ width: `${Math.round((val / q.target) * 100)}%` }} />
+                  <span className="qs-num">{got ? 'Claimed' : `${shortNum(val)}/${shortNum(q.target)}`}</span>
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+
+  return (
+    <Modal title="Quests!" onClose={onClose} wide cardClass="qs-win">
+      <div className="qs">
+        {section('daily', 'Daily', 'daily')}
+        {section('weekly', 'Weekly', 'weekly')}
+        {msg && <div className="qs-msg">{msg}</div>}
       </div>
     </Modal>
   );

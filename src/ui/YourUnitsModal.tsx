@@ -1,92 +1,92 @@
 import { useEffect, useMemo, useState } from 'react';
-import { LOADOUT_SLOTS, MAX_LEVEL, UNITS, UNIT_IDS } from '../core/data/units';
-import type { LevelStats, UnitDef, UnitId } from '../core/types';
+import { LOADOUT_SLOTS, UNITS } from '../core/data/units';
+import type { UnitId } from '../core/types';
 import { sound } from '../audio/SoundEngine';
-import { BOOSTERS, BOOSTER_KINDS, BOOSTER_MINUTES, sellPrice, sellableOf, useMetaStore } from '../store/metaStore';
-import { Modal, RARITIES, RARITY_NAMES, RARITY_RANK, dec, fmtNum, uiClick } from './common';
+import { BOOSTERS, BOOSTER_KINDS, BOOSTER_MINUTES, sellPrice, useMetaStore } from '../store/metaStore';
+import { Modal, RARITY_RANK, fmtNum, uiClick } from './common';
 import { UnitIcon } from './Portrait';
+import { UnitTip } from './UnitTip';
 import './units.css';
 
 /**
- * Your Units! — коллекция юнитов (вкладка Units) и предметы (вкладка Items).
- * Карточка статов «X -> Y» (Lvl 1 -> Lvl 5), Equip/Unequip, режим Sell Units, Unequip All, Search.
- * Коллекция хранится экземплярами (instances): x2, x3 на карточке — число копий юнита. Продаются все лишние копии
- * выбранного юнита, одна копия экипированных и стартовых остаётся.
- * Items: бустеры 2x Coins / 2x Luck из запаса (куплены в Shop или получены за квесты), активация на 15 минут.
+ * Your Units!: заголовок «{N} Units», вкладки Units / Items слева за рамкой, сетка круглых портретов по ВСЕМ экземплярам,
+ * галочка = в колоде, тап по юниту — белый тултип со статами «X -> Y» и Equip / Unequip.
+ * Снизу за рамкой: Sell Units (жёлтая), Unequip All (красная), Search. Sell Units: тап отмечает экземпляры, потом подтверждение.
+ * Items: бустеры 2x Coins / 2x Luck из запаса с таймером и Activate.
  */
 
 type Tab = 'units' | 'items';
-
-function typeName(u: UnitDef): string {
-  const last = u.levels[u.levels.length - 1];
-  if (u.attack === 'farm') return 'Farm';
-  if (u.attack === 'beam') return 'Beam';
-  if (u.attack === 'pulse' || u.attack === 'cone' || u.attack === 'burst' || last.splash > 0) return 'AOE';
-  return 'Single';
-}
 
 const fmtLeft = (ms: number): string => {
   const t = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 };
 
-const dps = (s: LevelStats, u: UnitDef): number => (u.attack === 'beam' ? s.damage : (s.damage * s.shots) / s.cooldown);
-
-interface Row {
-  k: string;
-  from: string;
-  to: string;
+function BagIcon() {
+  return (
+    <svg viewBox="0 0 64 64" className="yu-tab-ico" aria-hidden="true">
+      <path d="M14 58c-4-14 0-26 18-26s22 12 18 26z" fill="#fff" stroke="#0a0a1a" strokeWidth="3.4" strokeLinejoin="round" />
+      <path d="M22 46q4 5 8 0M36 46q4 5 8 0" fill="none" stroke="#0a0a1a" strokeWidth="2.6" strokeLinecap="round" />
+      <rect x="18" y="8" width="24" height="20" rx="4" fill="#dfe6f2" stroke="#0a0a1a" strokeWidth="3.4" />
+      <rect x="22" y="13" width="16" height="9" rx="2" fill="#0a0a1a" />
+      <rect x="36" y="14" width="12" height="7" rx="2" fill="#fff" stroke="#0a0a1a" strokeWidth="2.4" />
+    </svg>
+  );
 }
 
-function statRows(u: UnitDef): Row[] {
-  const a = u.levels[0];
-  const b = u.levels[Math.min(MAX_LEVEL, u.levels.length) - 1];
-  if (u.attack === 'farm') {
-    return [
-      { k: 'Cash / волна', from: fmtNum(a.waveIncome), to: fmtNum(b.waveIncome) },
-    ];
-  }
-  return [
-    { k: u.attack === 'beam' ? 'Damage/s' : 'Damage', from: fmtNum(a.damage * a.shots), to: fmtNum(b.damage * b.shots) },
-    { k: 'Cooldown', from: u.attack === 'beam' ? '—' : `${dec(a.cooldown)}s`, to: u.attack === 'beam' ? '—' : `${dec(b.cooldown)}s` },
-    { k: 'DPS', from: fmtNum(dps(a, u)), to: fmtNum(dps(b, u)) },
-    { k: 'Range', from: dec(a.range), to: dec(b.range) },
-  ];
+function TicketsIcon() {
+  return (
+    <svg viewBox="0 0 64 64" className="yu-tab-ico" aria-hidden="true">
+      <g transform="rotate(-14 32 32)">
+        <rect x="6" y="14" width="40" height="18" rx="4" fill="#2f9bff" stroke="#0a0a1a" strokeWidth="3" />
+      </g>
+      <g transform="rotate(10 32 32)">
+        <rect x="18" y="10" width="40" height="18" rx="4" fill="#ffb030" stroke="#0a0a1a" strokeWidth="3" />
+        <text x="46" y="24" textAnchor="middle" fontFamily="Arial Black, Arial, sans-serif" fontWeight="900" fontSize="13" fill="#fff" stroke="#0a0a1a" strokeWidth="2.4" paintOrder="stroke">
+          x2
+        </text>
+      </g>
+      <rect x="10" y="32" width="40" height="22" rx="5" fill="#35c24a" stroke="#0a0a1a" strokeWidth="3.4" />
+      <text x="36" y="49" textAnchor="middle" fontFamily="Arial Black, Arial, sans-serif" fontWeight="900" fontSize="16" fill="#fff" stroke="#0a0a1a" strokeWidth="2.8" paintOrder="stroke">
+        x2
+      </text>
+    </svg>
+  );
 }
 
 interface Props {
   onClose: () => void;
-  /** Открыть Summon (из карточки закрытого юнита). */
+  /** Открыть Summon (подсказка, если коллекция пуста). */
   onOpenSummon: () => void;
 }
 
+interface Tip {
+  uid: string;
+  unitId: UnitId;
+  rect: DOMRect;
+}
+
 export function YourUnitsModal({ onClose, onOpenSummon }: Props) {
-  const owned = useMetaStore((s) => s.owned);
-  const copies = useMetaStore((s) => s.copies);
-  const loadoutUids = useMetaStore((s) => s.loadout);
   const instances = useMetaStore((s) => s.instances);
-  const loadoutUnitIds = useMetaStore((s) => s.loadoutUnitIds);
-  /** unitId экипированных экземпляров по слотам (в сторе колода хранит uid экземпляров). */
-  const loadout = useMemo(() => loadoutUnitIds(), [loadoutUnitIds, loadoutUids, instances]);
+  const loadout = useMetaStore((s) => s.loadout);
   const coins = useMetaStore((s) => s.coins);
-  const toggleLoadout = useMetaStore((s) => s.toggleLoadout);
+  const toggleLoadoutInstance = useMetaStore((s) => s.toggleLoadoutInstance);
   const clearLoadout = useMetaStore((s) => s.clearLoadout);
-  const sellUnits = useMetaStore((s) => s.sellUnits);
+  const sellInstances = useMetaStore((s) => s.sellInstances);
   const boosters = useMetaStore((s) => s.boosters);
   const boostUntil = useMetaStore((s) => s.boostUntil);
   const activateBooster = useMetaStore((s) => s.activateBooster);
-  const [now, setNow] = useState(() => Date.now());
-
-  // таймеры бустеров тикают раз в секунду, пока открыта вкладка Items
 
   const [tab, setTab] = useState<Tab>('units');
   const [query, setQuery] = useState('');
-  const [sel, setSel] = useState<UnitId | null>(null);
+  const [tip, setTip] = useState<Tip | null>(null);
   const [sellMode, setSellMode] = useState(false);
-  const [picked, setPicked] = useState<UnitId[]>([]);
+  const [picked, setPicked] = useState<string[]>([]);
   const [confirm, setConfirm] = useState(false);
   const [msg, setMsg] = useState('');
+  const [now, setNow] = useState(() => Date.now());
 
+  // таймеры бустеров тикают раз в секунду, пока открыта вкладка Items
   useEffect(() => {
     if (tab !== 'items') return;
     setNow(Date.now());
@@ -96,35 +96,35 @@ export function YourUnitsModal({ onClose, onOpenSummon }: Props) {
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return UNIT_IDS.filter((id) => !q || UNITS[id].name.toLowerCase().includes(q)).sort((a, b) => {
-      const oa = owned.includes(a) ? 0 : 1;
-      const ob = owned.includes(b) ? 0 : 1;
-      if (oa !== ob) return oa - ob;
-      return RARITY_RANK[UNITS[a].rarity] - RARITY_RANK[UNITS[b].rarity] || UNITS[a].name.localeCompare(UNITS[b].name);
-    });
-  }, [query, owned]);
+    return instances
+      .filter((i) => !q || UNITS[i.unitId].name.toLowerCase().includes(q))
+      .sort((a, b) => {
+        const ua = UNITS[a.unitId];
+        const ub = UNITS[b.unitId];
+        return RARITY_RANK[ub.rarity] - RARITY_RANK[ua.rarity] || ua.name.localeCompare(ub.name) || a.uid.localeCompare(b.uid);
+      });
+  }, [instances, query]);
 
-  const sellable = (id: UnitId): number => sellableOf(copies, loadout, id);
-  const canSell = (id: UnitId): boolean => sellable(id) > 0;
-  const gain = picked.reduce((a, id) => a + sellPrice(id) * sellable(id), 0);
-  const pickedCount = picked.reduce((a, id) => a + sellable(id), 0);
+  const inDeck = (uid: string): boolean => loadout.includes(uid);
+  const gain = picked.reduce((a, uid) => {
+    const inst = instances.find((i) => i.uid === uid);
+    return a + (inst ? sellPrice(inst.unitId) : 0);
+  }, 0);
 
-  const onTap = (id: UnitId): void => {
+  const onTap = (uid: string, unitId: UnitId, el: HTMLElement): void => {
     uiClick();
     setMsg('');
     if (sellMode) {
-      if (!canSell(id)) {
+      if (inDeck(uid)) {
         sound.play('hit');
-        setMsg(
-          owned.includes(id) ? 'Нет лишних копий: стартовых и экипированных юнитов остаётся одна копия.' : 'Этого юнита нет в коллекции.',
-        );
+        setMsg('Юнит в колоде — сначала сними его (Unequip).');
         return;
       }
       setConfirm(false);
-      setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+      setPicked((p) => (p.includes(uid) ? p.filter((x) => x !== uid) : [...p, uid]));
       return;
     }
-    setSel(id);
+    setTip({ uid, unitId, rect: el.getBoundingClientRect() });
   };
 
   const toggleSell = (): void => {
@@ -132,7 +132,7 @@ export function YourUnitsModal({ onClose, onOpenSummon }: Props) {
     setSellMode((v) => !v);
     setPicked([]);
     setConfirm(false);
-    setSel(null);
+    setTip(null);
     setMsg('');
   };
 
@@ -143,195 +143,170 @@ export function YourUnitsModal({ onClose, onOpenSummon }: Props) {
       setConfirm(true);
       return;
     }
-    const g = sellUnits(picked);
-    sound.play('coin');
-    setMsg(`Продано: ${pickedCount} шт. · +${fmtNum(g)} $`);
+    const n = picked.length;
+    const g = sellInstances(picked);
+    sound.play(g > 0 ? 'coin' : 'hit');
+    setMsg(g > 0 ? `Продано: ${n} шт. · +$${fmtNum(g)}` : 'Нельзя продать последнего юнита коллекции.');
     setPicked([]);
     setConfirm(false);
   };
 
-  const selDef = sel ? UNITS[sel] : null;
-  const selOwned = sel ? owned.includes(sel) : false;
-  const selInDeck = sel ? loadout.includes(sel) : false;
-
   const onEquip = (): void => {
-    if (!sel || !selOwned) return;
-    if (!selInDeck && loadout.length >= LOADOUT_SLOTS) {
+    if (!tip) return;
+    const was = inDeck(tip.uid);
+    if (!toggleLoadoutInstance(tip.uid)) {
       sound.play('hit');
-      setMsg('Колода полна — сними кого-нибудь.');
+      setMsg(`Колода полна (${LOADOUT_SLOTS}/${LOADOUT_SLOTS}) — сними кого-нибудь.`);
+      setTip(null);
       return;
     }
-    toggleLoadout(sel);
-    sound.play(selInDeck ? 'sell' : 'place');
+    sound.play(was ? 'sell' : 'place');
     setMsg('');
+    setTip(null);
   };
 
-  return (
-    <Modal title="Your Units!" onClose={onClose} wide>
-      <div className="yu">
-        <div className="yu-tabs">
-          <button type="button" className={`cx-btn blue ${tab === 'units' ? 'yu-on' : ''}`} onClick={() => { uiClick(); setTab('units'); }}>
-            Units
-          </button>
-          <button type="button" className={`cx-btn purple ${tab === 'items' ? 'yu-on' : ''}`} onClick={() => { uiClick(); setTab('items'); }}>
-            Items
-          </button>
-        </div>
+  const tabs = (
+    <>
+      <button type="button" className={`yu-tab ${tab === 'units' ? 'on' : ''}`} onClick={() => { uiClick(); setTab('units'); setTip(null); }}>
+        <span className="yu-tab-lbl">Units</span>
+        <span className="yu-tab-box">
+          <BagIcon />
+        </span>
+      </button>
+      <button type="button" className={`yu-tab ${tab === 'items' ? 'on' : ''}`} onClick={() => { uiClick(); setTab('items'); setTip(null); setSellMode(false); }}>
+        <span className="yu-tab-lbl">Items</span>
+        <span className="yu-tab-box">
+          <TicketsIcon />
+        </span>
+      </button>
+    </>
+  );
 
-        {tab === 'items' ? (
-          <div className="yu-main">
-            <div className="lh-box">
-              <div className="lh-log-ver">Бустеры</div>
-              {BOOSTER_KINDS.map((k) => {
-                const left = boostUntil[k] - now;
-                const on = left > 0;
-                return (
-                  <div key={k} className="yu-boost">
-                    <div>
-                      <b>{BOOSTERS[k].name}</b>
-                      <span className="yu-hint" style={{ textAlign: 'left' }}>
-                        {BOOSTERS[k].desc} · {BOOSTER_MINUTES} минут
-                      </span>
-                      <span className="yu-hint" style={{ textAlign: 'left' }}>
-                        В запасе: {boosters[k]}
-                      </span>
-                      {on && <span className="yu-boost-on">Активен: {fmtLeft(left)}</span>}
-                    </div>
-                    <button
-                      type="button"
-                      className="cx-btn green"
-                      disabled={boosters[k] <= 0}
-                      onClick={() => {
-                        sound.unlock();
-                        if (activateBooster(k)) {
-                          sound.play('upgrade');
-                          setNow(Date.now());
-                          setMsg(`${BOOSTERS[k].name} активирован на ${BOOSTER_MINUTES} минут.`);
-                        } else sound.play('hit');
-                      }}
-                    >
-                      {on ? 'Добавить' : 'Activate'}
-                    </button>
-                  </div>
-                );
-              })}
-              {msg && <div className="yu-hint">{msg}</div>}
-              <div className="yu-hint">Бустеры покупаются в Shop или выдаются за квесты.</div>
-            </div>
-          </div>
+  const search = (
+    <div className="yu-searchbox">
+      <input
+        className="yu-search"
+        type="search"
+        inputMode="search"
+        placeholder="Search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        aria-label="Search"
+      />
+    </div>
+  );
+
+  const footer =
+    tab === 'units' ? (
+      <>
+        <button type="button" className="cx-btn yellow yu-fbtn" onClick={sellMode ? doSell : toggleSell}>
+          {sellMode ? (picked.length === 0 ? 'Pick units' : confirm ? `Sure? +$${fmtNum(gain)}` : `Sell ${picked.length} · +$${fmtNum(gain)}`) : 'Sell Units'}
+        </button>
+        {sellMode ? (
+          <button type="button" className="cx-btn gray yu-fbtn" onClick={toggleSell}>
+            Cancel
+          </button>
         ) : (
-          <div className="yu-main">
-            <div className="yu-deck">
-              <span className="lh-sec">Колода {loadout.length}/{LOADOUT_SLOTS}</span>
-              <div className="yu-deck-row">
-                {Array.from({ length: LOADOUT_SLOTS }, (_, i) => {
-                  const id = loadout[i];
-                  return id ? (
-                    <UnitIcon key={i} id={id} size={40} />
-                  ) : (
-                    <div key={i} className="yu-empty">
-                      {i + 1}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+          <button
+            type="button"
+            className="cx-btn red yu-fbtn"
+            disabled={loadout.length === 0}
+            onClick={() => {
+              uiClick();
+              clearLoadout();
+              sound.play('sell');
+              setMsg('');
+            }}
+          >
+            Unequip All
+          </button>
+        )}
+        {search}
+      </>
+    ) : null;
 
-            <div className="yu-grid">
-              {list.map((id) => {
-                const u = UNITS[id];
-                const has = owned.includes(id);
-                const inDeck = loadout.includes(id);
-                const on = sellMode ? picked.includes(id) : sel === id;
-                return (
-                  <button key={id} type="button" className={`yu-cell ${on ? 'sel' : ''} ${sellMode && has && !canSell(id) ? 'dim' : ''}`} onClick={() => onTap(id)} aria-label={u.name}>
-                    <UnitIcon id={id} size={58} equipped={inDeck} locked={!has} />
-                    <span className="yu-cost">{has ? `$${u.placeCost}` : '???'}</span>
-                    <span className="yu-nm">{has ? u.name : 'Locked'}</span>
-                    {has && (copies[id] ?? 1) > 1 && <span className="yu-cnt">x{copies[id]}</span>}
-                    {sellMode && picked.includes(id) && <span className="yu-sell-mark">SELL x{sellable(id)}</span>}
-                  </button>
-                );
-              })}
-              {list.length === 0 && <div className="lh-box">Ничего не найдено.</div>}
-            </div>
-
-            {selDef && sel && !sellMode && (
-              <div className={`yu-card r-${selDef.rarity}`}>
-                <div className="yu-card-head">
-                  <UnitIcon id={sel} size={64} locked={!selOwned} />
-                  <div>
-                    <div className="cx-title">{selOwned ? selDef.name : 'Не открыт'}</div>
-                    <div className="yu-rar">{RARITY_NAMES[selDef.rarity]} · {typeName(selDef)}</div>
-                    <div className="yu-rar">{selDef.role}</div>
-                  </div>
+  return (
+    <Modal title="Your Units!" onClose={onClose} wide sub={`${instances.length} Units`} left={tabs} footer={footer} footerClass="yu-foot" cardClass="yu-card-win">
+      {tab === 'items' ? (
+        <div className="yu-items">
+          {BOOSTER_KINDS.map((k) => {
+            const left = boostUntil[k] - now;
+            const on = left > 0;
+            return (
+              <div key={k} className={`yu-boost ${k}`}>
+                <div className="yu-boost-ico">x2</div>
+                <div className="yu-boost-info">
+                  <b>{BOOSTERS[k].name}</b>
+                  <span>{BOOSTERS[k].desc}</span>
+                  <span>
+                    {BOOSTER_MINUTES} min · In stock: {boosters[k]}
+                  </span>
+                  {on && <span className="yu-boost-on">Active: {fmtLeft(left)}</span>}
                 </div>
-                {selOwned ? (
-                  <>
-                    <div className="yu-rows">
-                      {statRows(selDef).map((r) => (
-                        <div key={r.k} className="yu-row">
-                          <span>{r.k}:</span>
-                          <b>
-                            {r.from} <i>→</i> {r.to}
-                          </b>
-                        </div>
-                      ))}
-                      <div className="yu-row">
-                        <span>Placement:</span>
-                        <b>${selDef.placeCost}</b>
-                      </div>
-                    </div>
-                    <button type="button" className={`cx-btn ${selInDeck ? 'red' : 'green'}`} onClick={() => { onEquip(); }}>
-                      {selInDeck ? 'Unequip' : 'Equip'}
-                    </button>
-                  </>
-                ) : (
-                  <button type="button" className="cx-btn yellow" onClick={() => { uiClick(); onOpenSummon(); }}>
-                    Выбить в Summon
+                <button
+                  type="button"
+                  className="cx-btn green"
+                  disabled={boosters[k] <= 0}
+                  onClick={() => {
+                    sound.unlock();
+                    if (activateBooster(k)) {
+                      sound.play('upgrade');
+                      setNow(Date.now());
+                      setMsg(`${BOOSTERS[k].name} activated for ${BOOSTER_MINUTES} min.`);
+                    } else sound.play('hit');
+                  }}
+                >
+                  {on ? 'Add' : 'Activate'}
+                </button>
+              </div>
+            );
+          })}
+          {msg && <div className="yu-msg">{msg}</div>}
+          <div className="yu-hint">Boosters are bought in Shop or earned from quests.</div>
+        </div>
+      ) : (
+        <>
+          <div className="yu-grid">
+            {list.map((inst) => {
+              const u = UNITS[inst.unitId];
+              const eq = inDeck(inst.uid);
+              const on = sellMode && picked.includes(inst.uid);
+              return (
+                <button
+                  key={inst.uid}
+                  type="button"
+                  className={`yu-cell ${on ? 'sel' : ''} ${sellMode && eq ? 'dim' : ''}`}
+                  onClick={(e) => onTap(inst.uid, inst.unitId, e.currentTarget)}
+                  aria-label={u.name}
+                >
+                  <UnitIcon id={inst.unitId} size={62} equipped={eq} />
+                  <span className={`yu-cost ${sellMode ? 'sell' : ''}`}>{sellMode ? `+$${fmtNum(sellPrice(inst.unitId))}` : `$${fmtNum(u.placeCost)}`}</span>
+                  {on && <span className="yu-sell-mark">SELL</span>}
+                </button>
+              );
+            })}
+            {list.length === 0 && (
+              <div className="yu-empty-msg">
+                {instances.length === 0 ? 'No units yet.' : 'Nothing found.'}
+                {instances.length === 0 && (
+                  <button type="button" className="cx-btn green" onClick={() => { uiClick(); onOpenSummon(); }}>
+                    Summon!
                   </button>
                 )}
               </div>
             )}
-
-            {msg && <div className="lh-box yu-msg">{msg}</div>}
-
-            <div className="yu-bar">
-              <button type="button" className={`cx-btn ${sellMode ? 'gray' : 'orange'}`} onClick={toggleSell}>
-                {sellMode ? 'Cancel' : 'Sell Units'}
-              </button>
-              {sellMode ? (
-                <button type="button" className={`cx-btn ${confirm ? 'red' : 'green'}`} disabled={picked.length === 0} onClick={doSell}>
-                  {picked.length === 0 ? 'Выбери юнитов' : confirm ? `Точно? +${fmtNum(gain)} $` : `Sell ${picked.length} · +${fmtNum(gain)} $`}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="cx-btn red"
-                  disabled={loadout.length === 0}
-                  onClick={() => {
-                    uiClick();
-                    clearLoadout();
-                    sound.play('sell');
-                  }}
-                >
-                  Unequip All
-                </button>
-              )}
-              <input
-                className="yu-search"
-                type="search"
-                inputMode="search"
-                placeholder="Search…"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                aria-label="Поиск юнита"
-              />
-            </div>
-            {sellMode && <div className="yu-hint">Баланс: ${fmtNum(coins)} · продаются только юниты вне колоды (не стартовые). Фильтр редкости: {RARITIES.map((r) => RARITY_NAMES[r]).join(' / ')}</div>}
           </div>
-        )}
-      </div>
+          {sellMode && <div className="yu-hint">Coins: ${fmtNum(coins)} · tap units to sell. Equipped units can&apos;t be sold.</div>}
+          {msg && <div className="yu-msg">{msg}</div>}
+        </>
+      )}
+      {tip && !sellMode && (
+        <UnitTip id={tip.unitId} anchor={tip.rect} onClose={() => setTip(null)}>
+          <button type="button" className={`cx-btn ${inDeck(tip.uid) ? 'red' : 'green'} ut-btn`} onClick={onEquip}>
+            {inDeck(tip.uid) ? 'Unequip' : 'Equip'}
+          </button>
+        </UnitTip>
+      )}
     </Modal>
   );
 }

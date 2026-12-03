@@ -1,16 +1,17 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ENEMIES, ENEMY_IDS } from '../core/data/enemies';
-import { MAX_LEVEL, UNITS, UNIT_IDS } from '../core/data/units';
+import { UNITS, UNIT_IDS } from '../core/data/units';
 import type { EnemyDef, EnemyId, UnitId } from '../core/types';
 import { useMetaStore } from '../store/metaStore';
-import { ATTACK_NAMES, Modal, RARITY_NAMES, dec, fmtNum, uiClick, unitStatLines } from './common';
+import { Modal, RARITY_RANK, dec, fmtNum, uiClick } from './common';
 import { EnemyIcon, UnitIcon } from './Portrait';
+import { TipShell, UnitTip } from './UnitTip';
 import './units.css';
 
 /**
- * Index!: каталог всех юнитов и всех врагов с 3D-портретами.
- *  - юниты: неоткрытые — тёмный силуэт, но цена и статы видны (чтобы хотелось выбить);
- *  - враги: открываются первым убийством, до этого — силуэт и «???».
+ * Index!: каталог всех юнитов (круглые портреты с $placeCost) и врагов. Открытые — яркие, не выбитые — затемнённые.
+ * Тап по юниту — белый тултип со статами Lvl 1 -> Lvl 5. Снизу за рамкой — поле Search.
+ * Враги открываются первым убийством (seenEnemies), до этого «???».
  */
 
 type Tab = 'units' | 'enemies';
@@ -19,161 +20,124 @@ interface Props {
   onClose: () => void;
 }
 
-/** Описание способностей врага из его параметров. */
 function enemyAbilities(e: EnemyDef): string[] {
   const out: string[] = [];
-  if (e.dashEvery > 0) out.push(`Рывок x${dec(e.dashMul)} на ${dec(e.dashDur)} с каждые ${dec(e.dashEvery)} с`);
-  if (e.healEvery > 0) out.push(`Лечит союзников на ${Math.round(e.healPct * 100)}% каждые ${dec(e.healEvery)} с (радиус ${dec(e.healRadius)})`);
-  if (e.stunEvery > 0) out.push(`Оглушает башни на ${dec(e.stunDur)} с каждые ${dec(e.stunEvery)} с (радиус ${dec(e.stunRadius)})`);
-  if (e.armor > 0) out.push(`Броня ${Math.round(e.armor * 100)}%`);
-  if (e.boss) out.push('Босс: прорыв = мгновенное поражение');
+  if (e.dashEvery > 0) out.push(`Dash x${dec(e.dashMul)} for ${dec(e.dashDur)}s every ${dec(e.dashEvery)}s`);
+  if (e.healEvery > 0) out.push(`Heals allies ${Math.round(e.healPct * 100)}% every ${dec(e.healEvery)}s`);
+  if (e.stunEvery > 0) out.push(`Stuns towers ${dec(e.stunDur)}s every ${dec(e.stunEvery)}s`);
+  if (e.armor > 0) out.push(`Armor ${Math.round(e.armor * 100)}%`);
+  if (e.boss) out.push('Boss: a leak is an instant defeat');
   return out;
 }
+
+type Tip = { kind: 'unit'; id: UnitId; rect: DOMRect } | { kind: 'enemy'; id: EnemyId; rect: DOMRect };
 
 export function IndexModal({ onClose }: Props) {
   const owned = useMetaStore((s) => s.owned);
   const seen = useMetaStore((s) => s.seenEnemies);
-
   const [tab, setTab] = useState<Tab>('units');
-  const [selUnit, setSelUnit] = useState<UnitId>(UNIT_IDS[0]);
-  const [selEnemy, setSelEnemy] = useState<EnemyId>(ENEMY_IDS[0]);
+  const [query, setQuery] = useState('');
+  const [tip, setTip] = useState<Tip | null>(null);
 
-  const unitsOpen = UNIT_IDS.filter((id) => owned.includes(id)).length;
-  const enemiesOpen = ENEMY_IDS.filter((id) => seen.includes(id)).length;
-
-  const renderUnit = (): ReactNode => {
-    const u = UNITS[selUnit];
-    const has = owned.includes(selUnit);
-    const lvl1 = unitStatLines(selUnit, 1);
-    const lvlMax = unitStatLines(selUnit, MAX_LEVEL);
-    const maxBy = new Map(lvlMax.map((l) => [l.label, l.value]));
-    return (
-      <div className={`yu-card r-${u.rarity}`}>
-        <div className="yu-card-head">
-          <UnitIcon id={selUnit} size={64} locked={!has} />
-          <div>
-            <div className="cx-title">{u.name}</div>
-            <div className="yu-rar">
-              {RARITY_NAMES[u.rarity]} · {ATTACK_NAMES[u.attack]}
-            </div>
-            <div className="yu-rar">{u.role}</div>
-            <div className="yu-rar">{has ? 'Открыт ✓' : 'Не открыт — выбей в Summon'}</div>
-          </div>
-        </div>
-        <div className="yu-rows">
-          <div className="yu-row">
-            <span>Цена установки</span>
-            <b>${fmtNum(u.placeCost)}</b>
-          </div>
-          {lvl1.map((l) => (
-            <div key={l.label} className="yu-row">
-              <span>{l.label}</span>
-              <b>
-                {l.value} <i>-&gt; {maxBy.get(l.label) ?? '—'}</i>
-              </b>
-            </div>
-          ))}
-          {u.limit > 0 && (
-            <div className="yu-row">
-              <span>Лимит на карту</span>
-              <b>{u.limit}</b>
-            </div>
-          )}
-        </div>
-      </div>
+  const units = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return UNIT_IDS.filter((id) => !q || UNITS[id].name.toLowerCase().includes(q)).sort(
+      (a, b) => RARITY_RANK[UNITS[b].rarity] - RARITY_RANK[UNITS[a].rarity] || UNITS[a].name.localeCompare(UNITS[b].name),
     );
-  };
+  }, [query]);
 
-  const renderEnemy = (): ReactNode => {
-    const e = ENEMIES[selEnemy];
-    const known = seen.includes(selEnemy);
-    if (!known) {
+  const enemies = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return ENEMY_IDS.filter((id) => !q || (seen.includes(id) && ENEMIES[id].name.toLowerCase().includes(q)));
+  }, [query, seen]);
+
+  const tabs = (
+    <>
+      <button type="button" className={`yu-tab ${tab === 'units' ? 'on' : ''}`} onClick={() => { uiClick(); setTab('units'); setTip(null); }}>
+        <span className="yu-tab-lbl">Units</span>
+        <span className="yu-tab-box">
+          <span className="yu-tab-txt">{UNIT_IDS.length}</span>
+        </span>
+      </button>
+      <button type="button" className={`yu-tab red ${tab === 'enemies' ? 'on' : ''}`} onClick={() => { uiClick(); setTab('enemies'); setTip(null); }}>
+        <span className="yu-tab-lbl">Enemies</span>
+        <span className="yu-tab-box">
+          <span className="yu-tab-txt">{ENEMY_IDS.length}</span>
+        </span>
+      </button>
+    </>
+  );
+
+  const footer = (
+    <div className="yu-searchbox">
+      <input className="yu-search" type="search" inputMode="search" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search" />
+    </div>
+  );
+
+  const enemyTip = (): ReactNode => {
+    if (!tip || tip.kind !== 'enemy') return null;
+    const e = ENEMIES[tip.id];
+    if (!seen.includes(tip.id)) {
       return (
-        <div className="yu-card">
-          <div className="yu-card-head">
-            <EnemyIcon id={selEnemy} size={64} locked />
-            <div>
-              <div className="cx-title">???</div>
-              <div className="yu-rar">Убей такого врага в бою, чтобы открыть запись.</div>
-            </div>
-          </div>
-        </div>
+        <TipShell anchor={tip.rect} onClose={() => setTip(null)} accent="#7a8aa8">
+          <div className="ut-name">???</div>
+          <div className="ut-type">Defeat this enemy in battle to unlock it.</div>
+        </TipShell>
       );
     }
-    const abilities = enemyAbilities(e);
     return (
-      <div className="yu-card">
-        <div className="yu-card-head">
-          <EnemyIcon id={selEnemy} size={64} />
-          <div>
-            <div className="cx-title">{e.name}</div>
-            <div className="yu-rar">{e.boss ? 'Босс' : 'Skibidi'}</div>
+      <TipShell anchor={tip.rect} onClose={() => setTip(null)} accent="#ff5a5a">
+        <div className="ut-name">{e.name}</div>
+        <div className="ut-type">{e.boss ? 'Boss' : 'Skibidi'}</div>
+        <div className="ut-rows">
+          <div className="ut-row">
+            HP: <b>{fmtNum(e.hp)}</b>
           </div>
-        </div>
-        <div className="yu-rows">
-          <div className="yu-row">
-            <span>HP (базовое)</span>
-            <b>{fmtNum(e.hp)}</b>
+          <div className="ut-row">
+            Speed: <b>{dec(e.speed)}</b>
           </div>
-          <div className="yu-row">
-            <span>Скорость</span>
-            <b>{dec(e.speed)}</b>
+          <div className="ut-row">
+            Reward: <b>${fmtNum(e.reward)}</b>
           </div>
-          <div className="yu-row">
-            <span>Награда Cash</span>
-            <b>${fmtNum(e.reward)}</b>
+          <div className="ut-row">
+            Base damage: <b>{e.leak >= 9999 ? 'Defeat' : e.leak}</b>
           </div>
-          <div className="yu-row">
-            <span>Урон базе при прорыве</span>
-            <b>{e.leak >= 9999 ? 'Поражение' : e.leak}</b>
-          </div>
-          {abilities.map((a) => (
-            <div key={a} className="yu-row">
-              <span>{a}</span>
+          {enemyAbilities(e).map((a) => (
+            <div key={a} className="ut-row">
+              {a}
             </div>
           ))}
         </div>
-      </div>
+      </TipShell>
     );
   };
 
   return (
-    <Modal title="Index!" onClose={onClose} wide>
-      <div className="yu">
-        <div className="yu-tabs">
-          <button type="button" className={`cx-btn blue ${tab === 'units' ? 'yu-on' : ''}`} onClick={() => { uiClick(); setTab('units'); }}>
-            Units
-          </button>
-          <button type="button" className={`cx-btn red ${tab === 'enemies' ? 'yu-on' : ''}`} onClick={() => { uiClick(); setTab('enemies'); }}>
-            Enemies
-          </button>
-        </div>
-
-        <div className="yu-main">
-          <div className="yu-hint">
-            {tab === 'units' ? `Открыто юнитов: ${unitsOpen}/${UNIT_IDS.length}` : `Открыто врагов: ${enemiesOpen}/${ENEMY_IDS.length}`}
-          </div>
-          <div className="yu-grid">
-            {tab === 'units'
-              ? UNIT_IDS.map((id) => (
-                  <button key={id} type="button" className={`yu-cell ${selUnit === id ? 'sel' : ''}`} aria-label={UNITS[id].name} onClick={() => { uiClick(); setSelUnit(id); }}>
-                    <UnitIcon id={id} size={58} locked={!owned.includes(id)} />
-                    <span className="yu-nm">{UNITS[id].name}</span>
-                  </button>
-                ))
-              : ENEMY_IDS.map((id) => {
-                  const known = seen.includes(id);
-                  return (
-                    <button key={id} type="button" className={`yu-cell ${selEnemy === id ? 'sel' : ''}`} aria-label={known ? ENEMIES[id].name : 'Неизвестный враг'} onClick={() => { uiClick(); setSelEnemy(id); }}>
-                      <EnemyIcon id={id} size={58} locked={!known} />
-                      <span className="yu-nm">{known ? ENEMIES[id].name : '???'}</span>
-                    </button>
-                  );
-                })}
-          </div>
-          {tab === 'units' ? renderUnit() : renderEnemy()}
-        </div>
+    <Modal title="Index!" onClose={onClose} wide sub={tab === 'units' ? `${UNIT_IDS.length} Units` : `${ENEMY_IDS.length} Enemies`} left={tabs} footer={footer} footerClass="yu-foot" cardClass="yu-card-win">
+      <div className="yu-grid">
+        {tab === 'units'
+          ? units.map((id) => {
+              const has = owned.includes(id);
+              return (
+                <button key={id} type="button" className={`yu-cell ${has ? '' : 'dimmed'}`} aria-label={UNITS[id].name} onClick={(e) => { uiClick(); setTip({ kind: 'unit', id, rect: e.currentTarget.getBoundingClientRect() }); }}>
+                  <UnitIcon id={id} size={62} locked={!has} />
+                  <span className="yu-cost">${fmtNum(UNITS[id].placeCost)}</span>
+                </button>
+              );
+            })
+          : enemies.map((id) => {
+              const known = seen.includes(id);
+              return (
+                <button key={id} type="button" className="yu-cell" aria-label={known ? ENEMIES[id].name : 'Unknown enemy'} onClick={(e) => { uiClick(); setTip({ kind: 'enemy', id, rect: e.currentTarget.getBoundingClientRect() }); }}>
+                  <EnemyIcon id={id} size={62} locked={!known} />
+                  <span className="yu-cost enemy">{known ? ENEMIES[id].name : '???'}</span>
+                </button>
+              );
+            })}
+        {(tab === 'units' ? units.length : enemies.length) === 0 && <div className="yu-empty-msg">Nothing found.</div>}
       </div>
+      {tip && tip.kind === 'unit' && <UnitTip id={tip.id} anchor={tip.rect} onClose={() => setTip(null)} />}
+      {enemyTip()}
     </Modal>
   );
 }
