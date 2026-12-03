@@ -1094,7 +1094,7 @@ export function buildLobby(): BuiltLobby {
   const windowGlass = glowMat(0x52d3e0, 0.3);
 
   const walkMat = texMat(pavingTexture(224, 22, 56, 1, 1)); // тротуары, k = 1/8
-  const terraceMat = texMat(pavingTexture(228, 8, 70, 1, 1)); // терраса, k = 1/8
+  const terraceMat = texMat(pavingTexture(228, 12, 66, 1, 1)); // терраса, k = 1/8
   const bedGrassMat = texMat(grassTexture('#3fd23a', 1), 1); // клумбы, k = 1/4
 
   // ───── земля ─────
@@ -1111,7 +1111,7 @@ export function buildLobby(): BuiltLobby {
   const plazaD = PLAZA_Z * 2;
   const plaza = new THREE.Mesh(
     new THREE.PlaneGeometry(plazaW, plazaD),
-    texMat(pavingTexture(224, 6, 64, plazaW / 8, plazaD / 8)),
+    texMat(pavingTexture(224, 16, 58, plazaW / 8, plazaD / 8)),
   );
   plaza.rotation.x = -Math.PI / 2;
   plaza.position.set((PLAZA_X0 + PLAZA_X1) / 2, 0.015, 0);
@@ -1159,10 +1159,10 @@ export function buildLobby(): BuiltLobby {
 
   // ───── жёлтые столбики вдоль бордюров (InstancedMesh + коллайдеры) ─────
   const bollardXs: number[] = [];
-  for (let x = -39; x <= 36; x += 4.5) bollardXs.push(x);
+  for (let x = -39; x <= 36; x += 3) bollardXs.push(x);
   const bollardZ = STREET_IN - 0.9;
   const bollardMesh = new THREE.InstancedMesh(
-    new THREE.CapsuleGeometry(0.21, 1.05, 4, 12),
+    new THREE.CapsuleGeometry(0.13, 0.89, 4, 12),
     stdMat(0x9a9a2e, 0.1, 0.65),
     bollardXs.length * 2,
   );
@@ -1388,9 +1388,9 @@ export function buildLobby(): BuiltLobby {
   // ───── кирпичные здания ─────
   // стены: [hue, sat, light]; крыши — тёмно-красная черепица
   const wallSpecs: Array<[number, number, number]> = [
-    [7, 44, 50],
-    [9, 40, 47],
-    [5, 46, 52],
+    [10, 34, 56],
+    [12, 32, 53],
+    [8, 36, 58],
     [10, 36, 38],
   ];
   const roofSpecs: Array<[number, number, number]> = [
@@ -2247,9 +2247,9 @@ export function buildLobby(): BuiltLobby {
   const trunkMesh = new THREE.InstancedMesh(cyl(0.2, 0.28, 1.2, 8), stdMat(0x6b4423, 0, 0.9), treeCount);
   // [радиус, высота, центр по Y, цвет]
   const TIERS: Array<[number, number, number, number]> = [
-    [1.55, 1.9, 1.9, 0x2fa046],
-    [1.2, 1.7, 2.9, 0x3dba52],
-    [0.85, 1.6, 3.85, 0x52d063],
+    [1.55, 1.9, 1.9, 0x23803a],
+    [1.2, 1.7, 2.9, 0x2f9a47],
+    [0.85, 1.6, 3.85, 0x3fb257],
   ];
   const tierMeshes = TIERS.map(
     ([r, hh, , col]) => new THREE.InstancedMesh(new THREE.ConeGeometry(r, hh, 6), stdMat(col, 0, 0.8), treeCount),
@@ -2284,7 +2284,7 @@ export function buildLobby(): BuiltLobby {
   for (const sz of [-1, 1]) {
     for (const bx of bollardXs) {
       const bz = sz * bollardZ;
-      bollardMesh.setMatrixAt(bn++, m.compose(p.set(bx, 0.18 + 0.735, bz), q, sc));
+      bollardMesh.setMatrixAt(bn++, m.compose(p.set(bx, 0.18 + 0.575, bz), q, sc));
       addCollider(bx, bz, 0.4, 0.4, 0, 1.6);
     }
   }

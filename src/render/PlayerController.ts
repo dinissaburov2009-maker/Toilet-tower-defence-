@@ -75,8 +75,8 @@ export class PlayerController {
 
   // камера
   yaw = Math.PI;
-  pitch = 0.27;
-  distance = 5.6;
+  pitch = 0.3;
+  distance = 6;
   minDistance = 2.5;
   maxDistance = 18;
   minPitch = -0.55;

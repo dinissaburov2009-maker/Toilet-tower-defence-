@@ -299,8 +299,8 @@ export class Engine {
     this.renderer.setSize(w, h, false);
     const aspect = w / h;
     this.camera.aspect = aspect;
-    // В портретной ориентации расширяем FOV, чтобы карта помещалась по ширине.
-    this.camera.fov = aspect < 1 ? 68 : 58;
+    // Как в Roblox: вертикальный FOV 70° (в портрете чуть шире 72°, чтобы карта помещалась по ширине).
+    this.camera.fov = aspect < 1 ? 72 : 70;
     this.camera.updateProjectionMatrix();
   }
 
