@@ -10,7 +10,7 @@ import { buildLobby, type LobbyZone } from './render/LobbyMapBuilder';
 import { PlayerController } from './render/PlayerController';
 import { generatePortraits } from './render/PortraitRenderer';
 import { EV } from './core/entities';
-import type { MapId } from './core/types';
+import type { MapId, UnitId } from './core/types';
 import { sound } from './audio/SoundEngine';
 import { useMatchStore, type CamMode } from './store/matchStore';
 import { useMetaStore, type GraphicsLevel } from './store/metaStore';
@@ -258,14 +258,26 @@ export default function App() {
     };
 
     // Состояние HUD -> 3D: режим камеры, режим установки, призрак, радиус выбранной башни.
+    // Последняя позиция призрака — чтобы перерисовать его при повороте (rotatePlacing).
+    let ghostAt: { x: number; z: number; valid: boolean } | null = null;
+    const showGhost = (u: UnitId, x: number, z: number, valid: boolean): void => {
+      ghostAt = { x, z, valid };
+      towers.setGhost(u, x, z, valid, store.getState().placeRotation);
+    };
     const unsub = store.subscribe((s, prev) => {
+      if (s.placeRotation !== prev.placeRotation && s.placing !== null && ghostAt) {
+        towers.setGhost(s.placing, ghostAt.x, ghostAt.z, ghostAt.valid, s.placeRotation);
+      }
       if (s.camMode !== prev.camMode) applyMode(s.camMode);
       if (s.placing !== prev.placing) {
         const on = s.placing !== null;
         if (mode === 'char') player.placementMode = on;
         else cam.placementMode = on;
         moves = 0;
-        if (!on) towers.setGhost(null, 0, 0, false);
+        if (!on) {
+          ghostAt = null;
+          towers.setGhost(null, 0, 0, false);
+        }
       }
       if (s.selectedUid !== prev.selectedUid) towers.setSelected(s.selectedUid ?? 0);
     });
@@ -274,7 +286,7 @@ export default function App() {
       const u = store.getState().placing;
       if (!u || !ground(cx, cy, moves > 0)) return;
       moves++;
-      towers.setGhost(u, hit.x, hit.z, store.getState().placeCheck(hit.x, hit.z) === null);
+      showGhost(u, hit.x, hit.z, store.getState().placeCheck(hit.x, hit.z) === null);
     };
     const place = (cx: number, cy: number, offset: boolean): void => {
       const u = store.getState().placing;
@@ -282,7 +294,7 @@ export default function App() {
       moves = 0;
       if (!ground(cx, cy, offset)) return;
       if (!store.getState().placeAt(hit.x, hit.z)) {
-        towers.setGhost(u, hit.x, hit.z, false);
+        showGhost(u, hit.x, hit.z, false);
         sound.play('hit');
       }
     };
