@@ -21,6 +21,7 @@ import { IndexModal } from './ui/IndexModal';
 import { SummonModal } from './ui/SummonModal';
 import { AfkHud, MapLoading, PodBar, SoonMapModal, TradingModal, startProblem } from './ui/ZoneModals';
 import { TouchControls } from './ui/TouchControls';
+import { AdminModal } from './ui/AdminModal';
 
 /**
  * Корень: один движок на всё время жизни приложения.
@@ -80,6 +81,9 @@ export default function App() {
   const matchPaused = useMatchStore((s) => s.paused);
   const matchOver = useMatchStore((s) => s.outcome !== null);
   const showFps = useMetaStore((s) => s.showFps);
+  const adminEnabled = useMetaStore((s) => s.adminEnabled);
+  /** Админ-панель (тест): окно открыто. Кнопка Admin видна, пока включён переключатель / ?admin=1 / ?debug=1. */
+  const [adminOpen, setAdminOpen] = useState(false);
 
   // ───────── движок: один раз ─────────
   useEffect(() => {
@@ -470,7 +474,7 @@ export default function App() {
   const podProblem = pod ? startProblem(podMap) : null;
   useEffect(() => {
     const lobby = lobbyRef.current;
-    if (!pod || !lobby || loading !== null || hudBusy) return;
+    if (!pod || !lobby || loading !== null || hudBusy || adminOpen) return;
     if (podProblem !== null) {
       lobby.setPodState(pod.id, undefined, 1); // старт невозможен — рамка зелёная, отсчёта нет
       return;
@@ -483,7 +487,7 @@ export default function App() {
     const id = window.setTimeout(() => setPodCount((c) => c - 1), 1000);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pod, podCount, podProblem, loading, hudBusy]);
+  }, [pod, podCount, podProblem, loading, hudBusy, adminOpen]);
 
   // ───────── выход из AFK World: телепорт перед порталом (зона отпустит режим сама) ─────────
   const exitAfk = (): void => {
@@ -514,7 +518,7 @@ export default function App() {
         <>
           <BattleHud />
           <TouchControls
-            hidden={camMode !== 'char' || matchPaused || matchOver}
+            hidden={camMode !== 'char' || matchPaused || matchOver || adminOpen}
             onMove={(x, y) => gameRef.current?.player.setJoystick(x, y)}
             onJump={() => gameRef.current?.player.jump()}
           />
@@ -523,6 +527,11 @@ export default function App() {
               …
             </div>
           )}
+          {adminEnabled && !matchOver && !adminOpen && (
+            <button className="adm-fab battle" onClick={() => setAdminOpen(true)} aria-label="Админ-панель">
+              Admin
+            </button>
+          )}
         </>
       ) : (
         <>
@@ -530,14 +539,19 @@ export default function App() {
             <LobbyHud canPlay={ready} onGraphicsChange={applyGraphics} onBusy={setHudBusy} />
           )}
           <TouchControls
-            hidden={zoneModal !== null || hudBusy || loading !== null}
+            hidden={zoneModal !== null || hudBusy || loading !== null || adminOpen}
             onMove={(x, y) => gameRef.current?.player.setJoystick(x, y)}
             onJump={() => gameRef.current?.player.jump()}
           />
           {afk && zoneModal === null && <AfkHud onExit={exitAfk} />}
+          {adminEnabled && zoneModal === null && !hudBusy && loading === null && !adminOpen && (
+            <button className="adm-fab" onClick={() => setAdminOpen(true)} aria-label="Админ-панель">
+              Admin
+            </button>
+          )}
           {zoneModal?.kind === 'summon' && <SummonModal onClose={() => setZoneModal(null)} onOpenIndex={() => setZoneModal({ kind: 'index' })} />}
           {zoneModal?.kind === 'index' && <IndexModal onClose={() => setZoneModal({ kind: 'summon' })} />}
-          {pod && zoneModal === null && !hudBusy && loading === null && (
+          {pod && zoneModal === null && !hudBusy && !adminOpen && loading === null && (
             <PodBar
               title={pod.title}
               count={podProblem === null ? podCount : null}
@@ -567,6 +581,8 @@ export default function App() {
           {zoneModal?.kind === 'trading' && <TradingModal onClose={() => setZoneModal(null)} />}
         </>
       )}
+
+      {adminEnabled && adminOpen && <AdminModal onClose={() => setAdminOpen(false)} />}
 
       {error && <div className="chip err">Ошибка запуска: {error}</div>}
     </>

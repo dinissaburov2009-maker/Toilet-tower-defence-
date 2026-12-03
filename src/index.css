@@ -355,3 +355,51 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; outline:
   .tc-knob { width: 50px; height: 50px; }
   .tc-jump { width: 76px; height: 76px; bottom: calc(var(--sab) + 18px); font-size: 34px; }
 }
+
+/* ══════════ Админ-панель (Этап 2.3) ══════════ */
+.adm-fab {
+  position: fixed;
+  z-index: 11;
+  right: calc(var(--sar) + 10px);
+  top: calc(var(--sat) + 88px);
+  min-height: 34px;
+  min-width: 58px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  background: linear-gradient(180deg, #c68bff, #7a35d6);
+  color: #fff;
+  font: 900 13px/1 system-ui, sans-serif;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
+  opacity: 0.88;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.adm-fab:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45); }
+/* в бою верх справа занят HUD, кнопка стоит под счётчиком FPS слева */
+.adm-fab.battle { right: auto; left: calc(var(--sal) + 8px); top: calc(34% + 34px); }
+
+.adm-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.adm-tabs .cx-btn { min-height: 44px; font-size: 16px; }
+.adm-status {
+  min-height: 30px;
+  margin: 8px 0 2px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  text-align: center;
+  font: 800 13px/1.3 system-ui, sans-serif;
+  background: rgba(0, 0, 0, 0.25);
+  color: rgba(255, 255, 255, 0.6);
+  transition: background 0.15s, color 0.15s;
+}
+.adm-status.ok { background: rgba(60, 200, 90, 0.3); color: #b9ffc8; }
+.adm-status.bad { background: rgba(255, 70, 90, 0.3); color: #ffc2ca; }
+.adm-now { font: 700 12px/1.4 system-ui, sans-serif; opacity: 0.85; text-align: center; margin: 4px 0; }
+.adm-sec { font: 800 12px/1 system-ui, sans-serif; letter-spacing: 1px; text-transform: uppercase; opacity: 0.7; margin: 12px 0 6px; }
+.adm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.adm-btn { min-height: 52px; padding: 4px 8px; }
+.adm-btn-in { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+.adm-btn-in b { font: inherit; }
+.adm-btn-in small { font: 700 10px/1.1 system-ui, sans-serif; opacity: 0.9; }
+@media (max-width: 360px) { .adm-grid { grid-template-columns: 1fr; } }
