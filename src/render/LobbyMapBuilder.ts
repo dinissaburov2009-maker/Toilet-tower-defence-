@@ -10,7 +10,7 @@ import type { MapId, Rarity } from '../core/types';
  * LobbyMapBuilder — живая 3D-площадь лобби (Этап 2, перестройка 1:1 по скриншотам).
  *
  * Игровая область 108 × 100 (X ∈ [-54, 54], Z ∈ [-50, 50]):
- *  - две параллельные асфальтовые улицы шириной 10 вдоль оси X: южная (Z = -21) и северная (Z = +21);
+ *  - две параллельные асфальтовые улицы шириной 7 вдоль оси X: южная (Z = -22.5) и северная (Z = +22.5);
  *  - восток (X = +50): поперечная эстакада с двумя тёмными туннелями (по одному на улицу),
  *    бетонные отбойники перед въездом, между туннелями — кирпичное здание с деревянной верандой;
  *  - запад (X = -50): широкие бетонные пандусы, в которые упираются обе улицы;
@@ -83,10 +83,10 @@ const HALF_Z = AREA_Z / 2;
 /** Квадратная граница игрока (меньшая половина стороны минус запас). */
 const BOUND = 49.4;
 
-const STREET_Z = 21;
-const STREET_W = 10;
-const STREET_IN = STREET_Z - STREET_W / 2; // 16
-const STREET_OUT = STREET_Z + STREET_W / 2; // 26
+const STREET_W = 7; // как в оригинале: дорога ≈ 3 роста персонажа
+const STREET_OUT = 26;
+const STREET_Z = STREET_OUT - STREET_W / 2; // 22.5
+const STREET_IN = STREET_OUT - STREET_W; // 19
 
 const PLAZA_X0 = -28;
 const PLAZA_X1 = 38;
@@ -100,7 +100,7 @@ const RAMP_H = 2.2;
 const WALL_X0 = 50;
 const WALL_X1 = 54;
 const WALL_H = 6.5;
-const TUN_HW = 4.6;
+const TUN_HW = 3.6;
 const TUN_H = 5.2;
 
 /** Сцена Summon: центр дуги, радиус и высота подиума; круг входа на сцене. */
@@ -120,35 +120,43 @@ const cyl = (rt: number, rb: number, h: number, seg = 16) => new THREE.CylinderG
 
 // ───────────────────────── текстуры ─────────────────────────
 
+/** Брусчатка «ёлочкой»: кирпичики 2×1 (1.0 × 0.5 ед. мира при k = 1/8), тёмные швы, лёгкий разброс тона. */
 function pavingTexture(hue: number, sat: number, light: number, repX: number, repY: number): THREE.CanvasTexture {
   const cv = document.createElement('canvas');
   cv.width = 256;
   cv.height = 256;
   const g = cv.getContext('2d');
   if (g) {
-    g.fillStyle = `hsl(${hue}, ${sat}%, ${light - 10}%)`;
+    const U = 16;
+    g.fillStyle = `hsl(${hue}, ${sat}%, ${Math.max(8, light - 24)}%)`;
     g.fillRect(0, 0, 256, 256);
-    for (let y = 0; y < 4; y++) {
-      for (let x = 0; x < 4; x++) {
-        const t = hash(x * 7 + y * 13 + 1);
-        const l = light - 2 + t * 8;
-        g.fillStyle = `hsl(${hue}, ${sat}%, ${l}%)`;
-        g.fillRect(x * 64 + 2, y * 64 + 2, 60, 60);
-        for (let i = 0; i < 18; i++) {
-          g.fillStyle = `rgba(255,255,255,${0.03 + hash(i + x * 31 + y * 17) * 0.04})`;
-          g.fillRect(x * 64 + 4 + hash(i * 3 + x) * 54, y * 64 + 4 + hash(i * 5 + y) * 54, 2, 2);
+    /** Кирпич с копиями со сдвигом на 16 клеток, чтобы текстура бесшовно повторялась. */
+    const brick = (i: number, j: number, w: number, h: number, seed: number): void => {
+      const l = light - 5 + hash(seed) * 11;
+      const hh = hue + (hash(seed + 3) - 0.5) * 6;
+      for (const ox of [0, -16]) {
+        for (const oy of [0, -16]) {
+          const x = (i + ox) * U + 1;
+          const y = (j + oy) * U + 1;
+          g.fillStyle = `hsl(${hh}, ${sat}%, ${l}%)`;
+          g.fillRect(x, y, w * U - 2, h * U - 2);
+          g.fillStyle = 'rgba(255,255,255,0.06)';
+          g.fillRect(x, y, w * U - 2, 2);
+          g.fillStyle = 'rgba(0,0,0,0.07)';
+          g.fillRect(x, y + h * U - 4, w * U - 2, 2);
         }
       }
+    };
+    for (let j = 0; j < 16; j++) {
+      for (let i = 0; i < 16; i++) {
+        const s = (i + j) % 4;
+        if (s === 0) brick(i, j, 2, 1, i * 31 + j * 7 + 1);
+        else if (s === 2) brick(i, j, 1, 2, i * 17 + j * 5 + 2);
+      }
     }
-    g.strokeStyle = 'rgba(25, 30, 55, 0.5)';
-    g.lineWidth = 3;
-    for (let i = 0; i <= 4; i++) {
-      g.beginPath();
-      g.moveTo(i * 64, 0);
-      g.lineTo(i * 64, 256);
-      g.moveTo(0, i * 64);
-      g.lineTo(256, i * 64);
-      g.stroke();
+    for (let i = 0; i < 160; i++) {
+      g.fillStyle = `rgba(255,255,255,${0.03 + hash(i + 5) * 0.04})`;
+      g.fillRect(hash(i * 3 + 1) * 254, hash(i * 7 + 2) * 254, 2, 2);
     }
   }
   const tex = new THREE.CanvasTexture(cv);
@@ -160,23 +168,25 @@ function pavingTexture(hue: number, sat: number, light: number, repX: number, re
   return tex;
 }
 
-/** Асфальт улицы: шум + двойная светлая полоса по центру (вдоль U). */
+/** Асфальт улицы: тёмный шум, тонкие светлые полосы по краям и короткий пунктир по центру (вдоль U). */
 function asphaltTexture(repX: number): THREE.CanvasTexture {
   const cv = document.createElement('canvas');
   cv.width = 256;
   cv.height = 256;
   const g = cv.getContext('2d');
   if (g) {
-    g.fillStyle = 'hsl(232, 17%, 33%)';
+    g.fillStyle = 'hsl(232, 17%, 28%)';
     g.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 420; i++) {
       const l = 24 + hash(i + 5) * 22;
       g.fillStyle = `hsla(232, 14%, ${l}%, 0.35)`;
       g.fillRect(hash(i + 1) * 256, hash(i + 77) * 256, 2 + hash(i + 9) * 3, 2);
     }
-    g.fillStyle = 'rgba(196, 202, 235, 0.9)';
-    g.fillRect(0, 117, 256, 6);
-    g.fillRect(0, 133, 256, 6);
+    g.fillStyle = 'rgba(196, 202, 235, 0.75)';
+    g.fillRect(0, 12, 256, 4);
+    g.fillRect(0, 240, 256, 4);
+    g.fillRect(0, 126, 64, 4);
+    g.fillRect(128, 126, 64, 4);
   }
   const tex = new THREE.CanvasTexture(cv);
   tex.wrapS = THREE.RepeatWrapping;
@@ -1071,7 +1081,7 @@ export function buildLobby(): BuiltLobby {
   };
 
   // ───── материалы ─────
-  const curb = stdMat(0xd9d4e6, 0.05, 0.8);
+  const curb = stdMat(0xb9bccd, 0.05, 0.85);
   const wood = stdMat(0xb7793a, 0, 0.8);
   const stone = stdMat(0xbdb6d4, 0.05, 0.75);
   const gold = stdMat(0xffb414, 0.75, 0.25);
@@ -1081,7 +1091,7 @@ export function buildLobby(): BuiltLobby {
   const darkMat = stdMat(0x0a0a12, 0, 0.95);
   const darkTile = stdMat(0x2f3350, 0, 0.8);
   const whiteTile = stdMat(0xe9e7f2, 0, 0.7);
-  const windowGlass = glowMat(0x39dcf0, 0.8);
+  const windowGlass = glowMat(0x52d3e0, 0.3);
 
   const walkMat = texMat(pavingTexture(224, 22, 56, 1, 1)); // тротуары, k = 1/8
   const terraceMat = texMat(pavingTexture(228, 8, 70, 1, 1)); // терраса, k = 1/8
@@ -1139,23 +1149,28 @@ export function buildLobby(): BuiltLobby {
   tblock(-50, 50, -39, -STREET_OUT, 0, 0.18, walkMat, 1 / 8);
 
   // внутренние бордюры между площадью и улицами (Z = ±15.5)
-  block(RAMP_X0, WALL_X0, PLAZA_Z, STREET_IN, 0, 0.18, curb);
-  block(RAMP_X0, WALL_X0, -STREET_IN, -PLAZA_Z, 0, 0.18, curb);
+  tblock(RAMP_X0, WALL_X0, PLAZA_Z, STREET_IN, 0, 0.18, walkMat, 1 / 8);
+  tblock(RAMP_X0, WALL_X0, -STREET_IN, -PLAZA_Z, 0, 0.18, walkMat, 1 / 8);
+  block(RAMP_X0, WALL_X0, STREET_IN - 0.4, STREET_IN, 0.18, 0.3, curb, false);
+  block(RAMP_X0, WALL_X0, -STREET_IN, -STREET_IN + 0.4, 0.18, 0.3, curb, false);
+  // тонкий светлый бордюр и со стороны внешнего тротуара
+  block(RAMP_X0, WALL_X0, STREET_OUT, STREET_OUT + 0.4, 0.18, 0.3, curb, false);
+  block(RAMP_X0, WALL_X0, -STREET_OUT - 0.4, -STREET_OUT, 0.18, 0.3, curb, false);
 
   // ───── жёлтые столбики вдоль бордюров (InstancedMesh + коллайдеры) ─────
   const bollardXs: number[] = [];
-  for (let x = -40; x <= 35; x += 3) bollardXs.push(x);
-  const bollardZ = (PLAZA_Z + STREET_IN) / 2;
+  for (let x = -39; x <= 36; x += 4.5) bollardXs.push(x);
+  const bollardZ = STREET_IN - 0.9;
   const bollardMesh = new THREE.InstancedMesh(
-    new THREE.CapsuleGeometry(0.12, 0.81, 4, 10),
-    stdMat(0xf0b828, 0.1, 0.55),
+    new THREE.CapsuleGeometry(0.21, 1.05, 4, 12),
+    stdMat(0x9a9a2e, 0.1, 0.65),
     bollardXs.length * 2,
   );
 
   // ───── ящики и стеллажи ─────
   const crateTex = crateTexture();
   const crateMat = texMat(crateTex);
-  const CRATE = 1.45;
+  const CRATE = 2.1;
   const crateAt = (x: number, y0: number, z: number): void => {
     stat.add(box(CRATE, CRATE, CRATE), crateMat, x, y0 + CRATE / 2, z);
     addCollider(x, z, CRATE, CRATE, y0, y0 + CRATE);
@@ -1170,45 +1185,60 @@ export function buildLobby(): BuiltLobby {
     crateAt(x + CRATE * 0.51, y0, z);
     if (n >= 3) crateAt(x, y0 + CRATE, z);
   };
-  /** Деревянный стеллаж w×d, высота 2.6, три полки, на нижних — ящики. */
-  const shelf = (x: number, z: number, y0: number, w = 3.6, d = 1.1): void => {
-    const h = 2.6;
-    for (const px of [-w / 2 + 0.08, w / 2 - 0.08]) {
-      for (const pz of [-d / 2 + 0.08, d / 2 - 0.08]) stat.add(box(0.14, h, 0.14), wood, x + px, y0 + h / 2, z + pz);
+  /** Деревянный стеллаж w×d, высота 3.7, три полки, на нижних — ящики (масштаб k = 1.42 от прежнего). */
+  const shelf = (x: number, z: number, y0: number, w = 5.1, d = 1.6): void => {
+    const h = 3.7;
+    for (const px of [-w / 2 + 0.11, w / 2 - 0.11]) {
+      for (const pz of [-d / 2 + 0.11, d / 2 - 0.11]) stat.add(box(0.2, h, 0.2), wood, x + px, y0 + h / 2, z + pz);
     }
-    for (const py of [0.15, 1.05, 1.95, 2.55]) stat.add(box(w, 0.08, d), wood, x, y0 + py, z);
-    stat.add(box(0.8, 0.8, 0.8), crateMat, x - w * 0.28, y0 + 0.59, z);
-    stat.add(box(0.8, 0.8, 0.8), crateMat, x + w * 0.1, y0 + 0.59, z);
-    stat.add(box(0.7, 0.7, 0.7), crateMat, x + w * 0.3, y0 + 1.44, z);
+    for (const py of [0.2, 1.5, 2.8, 3.62]) stat.add(box(w, 0.11, d), wood, x, y0 + py, z);
+    stat.add(box(1.15, 1.15, 1.15), crateMat, x - w * 0.28, y0 + 0.84, z);
+    stat.add(box(1.15, 1.15, 1.15), crateMat, x + w * 0.1, y0 + 0.84, z);
+    stat.add(box(1.0, 1.0, 1.0), crateMat, x + w * 0.3, y0 + 2.05, z);
     addCollider(x, z, w, d, y0, y0 + h);
   };
 
   // ───── деревья-ёлки (InstancedMesh): [x, z, масштаб, y основания] ─────
   const treeSpots: Array<[number, number, number, number]> = [];
   const addTree = (x: number, z: number, s: number, y0: number): void => {
-    treeSpots.push([x, z, s, y0]);
-    addCollider(x, z, 0.5 * s, 0.5 * s, y0, y0 + 3 * s);
+    const ts = s * 1.5;
+    treeSpots.push([x, z, ts, y0]);
+    addCollider(x, z, 0.6 * ts, 0.6 * ts, y0, y0 + 3 * ts);
   };
 
   // ───── четыре угловые клумбы площади ─────
-  const BED_W = 12;
   const BED_D = 8;
   const BED_TOP = 0.42;
   const GRASS_TOP = 0.34;
   const bed = (bx: number, bz: number, index: number): void => {
     const ix = bx < MON_X ? 1 : -1; // сторона к центру площади по X
     const sz = bz > 0 ? 1 : -1; // сторона улицы по Z
-    const x0 = bx - BED_W / 2;
-    const x1 = bx + BED_W / 2;
-    const z0 = bz - BED_D / 2;
-    const z1 = bz + BED_D / 2;
-    stat.add(texBox(BED_W - 0.6, GRASS_TOP, BED_D - 0.6, 1 / 4), bedGrassMat, bx, GRASS_TOP / 2, bz);
-    // каменный бордюр клумбы
-    block(x0, x1, z0, z0 + 0.4, 0, BED_TOP, stone, false);
-    block(x0, x1, z1 - 0.4, z1, 0, BED_TOP, stone, false);
-    block(x0, x0 + 0.4, z0, z1, 0, BED_TOP, stone, false);
-    block(x1 - 0.4, x1, z0, z1, 0, BED_TOP, stone, false);
-    addCollider(bx, bz, BED_W, BED_D, 0, BED_TOP);
+    // Г-образная клумба: полоса вдоль улицы (lz от -1.2 до 4) + полоса вдоль боковой стены (lx от -8 до -3.5)
+    const lw = (lx0: number, lx1: number, lz0: number, lz1: number, y1: number, mat: THREE.Material, collide: boolean): void => {
+      const xa = bx + ix * lx0;
+      const xb = bx + ix * lx1;
+      const za = bz + sz * lz0;
+      const zb = bz + sz * lz1;
+      block(Math.min(xa, xb), Math.max(xa, xb), Math.min(za, zb), Math.max(za, zb), 0, y1, mat, collide);
+    };
+    const lg = (lx0: number, lx1: number, lz0: number, lz1: number): void => {
+      const xa = bx + ix * lx0;
+      const xb = bx + ix * lx1;
+      const za = bz + sz * lz0;
+      const zb = bz + sz * lz1;
+      stat.add(box(Math.abs(xb - xa), GRASS_TOP, Math.abs(zb - za)), bedGrassMat, (xa + xb) / 2, GRASS_TOP / 2, (za + zb) / 2);
+    };
+    lg(-7.8, 7.8, -1.0, 3.8);
+    lg(-7.8, -3.7, -5.3, -1.0);
+    // каменная окантовка по внешнему контуру Г
+    lw(-8, 8, 3.6, 4, BED_TOP, stone, false);
+    lw(7.6, 8, -1.2, 4, BED_TOP, stone, false);
+    lw(-3.5, 8, -1.2, -0.8, BED_TOP, stone, false);
+    lw(-3.9, -3.5, -5.5, -1.2, BED_TOP, stone, false);
+    lw(-8, -3.5, -5.5, -5.1, BED_TOP, stone, false);
+    lw(-8, -7.6, -5.5, 4, BED_TOP, stone, false);
+    addCollider(bx, bz + sz * 1.4, 16, 5.2, 0, BED_TOP);
+    addCollider(bx + ix * -5.75, bz + sz * -3.35, 4.5, 4.3, 0, BED_TOP);
     // содержимое: lx > 0 — к центру площади, lz > 0 — к улице. Ближний к центру угол свободен под портал.
     const px = (lx: number): number => bx + ix * lx;
     const pz = (lz: number): number => bz + sz * lz;
@@ -1217,12 +1247,14 @@ export function buildLobby(): BuiltLobby {
     addTree(px(-4.0), pz(-2.4), 0.85 + hash(index * 5 + 3) * 0.4, GRASS_TOP);
     shelf(px(0.2), pz(1.0), GRASS_TOP);
     crateStack(px(3.6), pz(2.5), 3, GRASS_TOP);
+    addTree(px(-6.3), pz(-3.6), 1.0 + hash(index * 5 + 4) * 0.3, GRASS_TOP);
+    addTree(px(6.2), pz(3.0), 0.9 + hash(index * 5 + 5) * 0.3, GRASS_TOP);
   };
   const BED_Z = PLAZA_Z - BED_D / 2; // 11.5
-  bed(-21, BED_Z, 0);
-  bed(-21, -BED_Z, 1);
-  bed(32, BED_Z, 2);
-  bed(32, -BED_Z, 3);
+  bed(-20, BED_Z, 0);
+  bed(-20, -BED_Z, 1);
+  bed(30, BED_Z, 2);
+  bed(30, -BED_Z, 3);
 
   // ящики на самой площади
   crateStack(-13, -11, 3);
@@ -1291,10 +1323,10 @@ export function buildLobby(): BuiltLobby {
   const lampGlow = glowMat(0xfff2c0, 2.6);
   for (const [x, z] of lampSpots) {
     const base = z > STREET_OUT || z < -STREET_OUT ? 0.18 : 0;
-    stat.add(cyl(0.09, 0.12, 4.2, 8), pole, x, base + 2.1, z);
-    stat.add(box(0.7, 0.1, 0.1), pole, x + 0.3, base + 4.2, z);
-    stat.add(new THREE.SphereGeometry(0.2, 10, 8), lampGlow, x + 0.62, base + 4.1, z);
-    addCollider(x, z, 0.3, 0.3, base, base + 4.2);
+    stat.add(cyl(0.13, 0.18, 6.5, 8), pole, x, base + 3.25, z);
+    stat.add(box(1.2, 0.14, 0.14), pole, x + 0.5, base + 6.5, z);
+    stat.add(new THREE.SphereGeometry(0.3, 10, 8), lampGlow, x + 1.05, base + 6.35, z);
+    addCollider(x, z, 0.4, 0.4, base, base + 6.5);
   }
 
   // ───── полосы с ёлками за кабинками (между тротуаром и зданиями) ─────
@@ -1303,7 +1335,7 @@ export function buildLobby(): BuiltLobby {
     block(-48, 48, sz > 0 ? 36.1 : -36.3, sz > 0 ? 36.3 : -36.1, 0.18, 0.42, stone, false);
     addCollider(0, sz * 37.2, 96, 2, 0.18, 0.38);
     for (let x = -45; x <= 45; x += 6) {
-      treeSpots.push([x, sz * 37.2, 0.85 + hash(x * 3 + sz * 17) * 0.4, 0.38]);
+      treeSpots.push([x, sz * 37.2, (0.85 + hash(x * 3 + sz * 17) * 0.4) * 1.4, 0.38]);
     }
   }
 
@@ -1356,15 +1388,15 @@ export function buildLobby(): BuiltLobby {
   // ───── кирпичные здания ─────
   // стены: [hue, sat, light]; крыши — тёмно-красная черепица
   const wallSpecs: Array<[number, number, number]> = [
-    [14, 58, 46],
-    [12, 56, 44],
-    [16, 58, 48],
-    [12, 46, 38],
+    [7, 44, 50],
+    [9, 40, 47],
+    [5, 46, 52],
+    [10, 36, 38],
   ];
   const roofSpecs: Array<[number, number, number]> = [
-    [4, 52, 36],
-    [8, 46, 32],
-    [2, 50, 30],
+    [15, 56, 44],
+    [12, 52, 40],
+    [17, 58, 46],
   ];
   const wallMats = wallSpecs.map(([hh, ss, ll]) => texMat(brickTexture(hh, ss, ll), 0.88));
   const roofMats = roofSpecs.map(([hh, ss, ll]) => texMat(roofTexture(hh, ss, ll), 0.75));
@@ -1372,7 +1404,9 @@ export function buildLobby(): BuiltLobby {
   const timber = stdMat(0x6a3a22, 0, 0.8);
   const doorMat = stdMat(0x4a2a14, 0, 0.8);
   const plinth = stdMat(0x8b8a99, 0.05, 0.85);
-  const FH = 3.2;
+  const FH = 3.8;
+  /** Масштаб окон относительно исходного этажа 3.2. */
+  const WS = FH / 3.2;
   let bi = 0;
 
   /**
@@ -1381,7 +1415,7 @@ export function buildLobby(): BuiltLobby {
    */
   const building = (cx: number, cz: number, len: number, dep: number, face: Face, matIdx?: number, floorsOverride?: number): void => {
     const idx = bi++;
-    const floors = floorsOverride ?? 3 + Math.floor(hash(idx * 3.7 + 11) * 2);
+    const floors = floorsOverride ?? 5 + Math.floor(hash(idx * 3.7 + 11) * 2);
     const h = floors * FH;
     const alongX = face === '+z' || face === '-z';
     const nx = face === '+x' ? 1 : face === '-x' ? -1 : 0;
@@ -1435,14 +1469,14 @@ export function buildLobby(): BuiltLobby {
     const span = len / cols;
     const wallU = dep / 2;
     for (let f = 0; f < floors; f++) {
-      const wy = f * FH + 0.95;
+      const wy = f * FH + 0.95 * WS;
       for (let c = 0; c < cols; c++) {
         const a = -len / 2 + span * (c + 0.5);
-        put(archGeo(1.3, 1.4, 0.1), trimWhite, a, wy, wallU + 0.03);
-        put(archGeo(1.0, 1.2, 0.16), windowGlass, a, wy + 0.1, wallU + 0.06);
-        putBox(0.07, 1.7, 0.2, trimWhite, a, wy + 0.95, wallU + 0.08);
-        putBox(1.0, 0.07, 0.2, trimWhite, a, wy + 1.1, wallU + 0.08);
-        putBox(1.5, 0.14, 0.3, trimWhite, a, wy - 0.06, wallU + 0.14);
+        put(archGeo(1.3 * WS, 1.4 * WS, 0.1), trimWhite, a, wy, wallU + 0.03);
+        put(archGeo(1.0 * WS, 1.2 * WS, 0.16), windowGlass, a, wy + 0.1 * WS, wallU + 0.06);
+        putBox(0.07, 1.7 * WS, 0.2, trimWhite, a, wy + 0.95 * WS, wallU + 0.08);
+        putBox(1.0 * WS, 0.07, 0.2, trimWhite, a, wy + 1.1 * WS, wallU + 0.08);
+        putBox(1.5 * WS, 0.14, 0.3, trimWhite, a, wy - 0.06, wallU + 0.14);
       }
     }
     // деревянные пилястры между колоннами окон (кроме центра — там дверь)
@@ -1463,10 +1497,10 @@ export function buildLobby(): BuiltLobby {
     building(x, -44, 16, 10, '+z');
   }
   // западные здания за сценой Summon (лицом к +X), тёмный кирпич
-  building(-45.5, -7, 14, 9, '+x', 3);
-  building(-45.5, 7, 14, 9, '+x', 3);
+  building(-45.5, -7, 14, 9, '+x', 3, 5);
+  building(-45.5, 7, 14, 9, '+x', 3, 5);
   // восточное большое здание между туннелями (лицом к площади) + крытая деревянная веранда
-  building(45.25, 0, 28, 9.5, '-x', 3, 3);
+  building(45.25, 0, 28, 9.5, '-x', 3, 5);
   const porchX0 = PLAZA_X1;
   const porchX1 = 40.5;
   block(porchX0, porchX1, -13.5, 13.5, 0, 0.2, wood);
@@ -1481,7 +1515,7 @@ export function buildLobby(): BuiltLobby {
   const stageMat = stdMat(0x1b2030, 0.65, 0.4);
   const wallMetal = stdMat(0x1e2433, 0.6, 0.45);
   const speakerMat = stdMat(0x101420, 0.6, 0.4);
-  const tealGlow = glowMat(TEAL);
+  const tealGlow = glowMat(0x3fe6ff, 2.2);
 
   /** Плоское светящееся кольцо-триггер на полу; регистрирует зону. */
   const addZone = (zone: LobbyZone, color: number, ringR: number): void => {
@@ -1565,12 +1599,32 @@ export function buildLobby(): BuiltLobby {
   arcGlow.rotateX(-Math.PI / 2);
   stat.add(arcGlow, tealGlow, STAGE_CX, STAGE_H + 0.03, 0);
 
-  // лестница на восток: 3 ступени по 0.4 с бирюзовыми кантами
-  for (let i = 0; i < 3; i++) {
-    const x1 = STAGE_CX + 3 - i;
-    const top = 0.4 * (i + 1);
-    block(x1 - 1, x1, -4, 4, 0, top, stageMat);
-    stat.add(box(0.12, 0.06, 8), tealGlow, x1 - 0.06, top + 0.03, 0);
+  // лестница на восток: 5 ступеней по 0.24 с широкими голубыми неоновыми полосами
+  for (let i = 0; i < 5; i++) {
+    const x1 = STAGE_CX + 5 - i;
+    const top = 0.24 * (i + 1);
+    block(x1 - 1, x1, -4.5, 4.5, 0, top, stageMat);
+    stat.add(box(0.3, 0.05, 8.6), tealGlow, x1 - 0.5, top + 0.025, 0);
+  }
+  // вертикальные голубые потоки по бокам сцены (пульсируют)
+  for (const sz of [-1, 1]) {
+    const flowMat = new THREE.MeshStandardNodeMaterial({
+      color: 0x3fe6ff,
+      emissive: 0x3fe6ff,
+      emissiveIntensity: 1.6,
+      transparent: true,
+      opacity: 0.32,
+      roughness: 0.4,
+      metalness: 0,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    ownMats.push(flowMat);
+    pulses.push({ mat: flowMat, base: 1.6, amp: 0.5, phase: pulses.length * 1.7 });
+    const flow = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 8), flowMat);
+    flow.position.set(-37.6, 4.3, sz * 8.6);
+    flow.rotation.y = Math.PI / 2;
+    root.add(flow);
   }
 
   // круг входа на сцене
@@ -1791,7 +1845,7 @@ export function buildLobby(): BuiltLobby {
     stat.add(box(0.22, 0.4, 0.22), portalMetal, ringX, ringTop + 0.2, ringZ);
 
     // круг на полу (свободен от коллайдеров) и зона-триггер
-    floorDisc(discX, 0, discZ, 1.9, color);
+    floorDisc(discX, 0, discZ, 3.6, color);
     const len = Math.hypot(toX, toZ);
     addZone(
       {
@@ -1801,15 +1855,15 @@ export function buildLobby(): BuiltLobby {
         x: discX,
         y: 0,
         z: discZ,
-        r: 2.4,
+        r: 3.2,
         exit: withExit ? { x: discX + (toX / len) * 5, z: discZ + (toZ / len) * 5, heading: Math.atan2(toX, toZ) } : undefined,
       },
       color,
-      1.8,
+      3.3,
     );
   };
-  makePortal('afk', 'afk', 'AFK World', 'Stand in AFK for Free Coins!', -19, 10.8, -15.6, 7.2, 0x19c8ff, '#4fd8ff', true);
-  makePortal('trading', 'trading', 'Trading Plaza', '50 Players', 31, 10.8, 27.6, 7.2, 0xffd02a, '#ffd02a', false);
+  makePortal('afk', 'afk', 'AFK World', 'Stand in AFK for Free Coins!', -19, 10.8, -13, 4.2, 0x19c8ff, '#4fd8ff', true);
+  makePortal('trading', 'trading', 'Trading Plaza', '50 Players', 31, 10.8, 25, 4.2, 0xffd02a, '#ffd02a', false);
 
   // ═════════════ 24 кабинки карт (6 блоков по 4), фасады и билборды ═════════════
   const POD_SIZE = 5.6;
@@ -1821,9 +1875,9 @@ export function buildLobby(): BuiltLobby {
   const FACADE_Z0 = 33.8;
   const FACADE_Z1 = 35.8;
   const FACADE_HW = 12.8;
-  const BOARD_W = 10;
-  const BOARD_H = 5;
-  const BOARD_Y = 8.7;
+  const BOARD_W = 11;
+  const BOARD_H = 6;
+  const BOARD_Y = 9.2;
   const BOARD_Z = 32.4;
   const POST_Z = 33.4;
   const POST_H = 9.3;
@@ -1831,8 +1885,11 @@ export function buildLobby(): BuiltLobby {
 
   const podGreen = glowMat(0x39ff5a, 2.2);
   const podRed = glowMat(0xff2a2a, 2.4);
-  const podMat = stdMat(0x2c3150, 0.2, 0.75);
-  const podMatEndless = stdMat(0x2a0f16, 0.3, 0.7);
+  const podMat = stdMat(0xb4b7c8, 0.05, 0.85);
+  const soilMat = stdMat(0x3b2a22, 0, 0.95);
+  const bushMat = stdMat(0x2f8f3a, 0, 0.85);
+  const bushGeo = new THREE.SphereGeometry(0.5, 8, 6);
+  const podMatEndless = stdMat(0x6b3a40, 0.1, 0.8);
   const beamMat = stdMat(0x3a4058, 0.5, 0.5);
   const sandMat = stdMat(0xd9c488, 0, 0.95);
   const sandDark = stdMat(0xb99a5a, 0, 0.95);
@@ -1936,10 +1993,15 @@ export function buildLobby(): BuiltLobby {
     const endless = spec.endless === true;
     stat.add(box(POD_SIZE, 0.3, POD_SIZE), endless ? podMatEndless : podMat, x, POD_BASE + 0.15, z);
     addCollider(x, z, POD_SIZE, POD_SIZE, POD_BASE, POD_TOP);
-    squareRing(stat, whiteTile, x, POD_TOP + 0.015, z, 2.2, 0.07, 0.03);
+    // земля внутри окантовки и кусты по углам
+    stat.add(box(POD_SIZE - 0.7, 0.08, POD_SIZE - 0.7), soilMat, x, POD_TOP - 0.01, z);
+    for (const [bx, bz] of [[-1.7, -1.7], [1.7, -1.7], [-1.7, 1.7], [1.7, 1.7], [0, 1.9 * -fwd]] as Array<[number, number]>) {
+      const bs = 0.8 + hash(index * 7 + bx * 3 + bz) * 0.5;
+      stat.add(bushGeo, bushMat, x + bx, POD_TOP + 0.2, z + bz, 0, 0, 0, bs, bs * 0.8, bs);
+    }
 
     const fb = new GeoBatch();
-    squareRing(fb, podGreen, x, POD_TOP + 0.03, z, 2.5, 0.22, 0.06);
+    squareRing(fb, podGreen, x, POD_TOP + 0.04, z, 2.65, 0.1, 0.05);
     const frame = fb.build(root, false, false)[0];
 
     const cv = document.createElement('canvas');
@@ -2106,6 +2168,80 @@ export function buildLobby(): BuiltLobby {
 
   stat.build(root, true, true);
 
+  // ───── плотность мелочи вдоль улиц: баки, гидранты, урны, скамейки, светофоры, лотки с цветами ─────
+  const binMat = stdMat(0x1f8a35, 0.15, 0.65);
+  const binLid = stdMat(0x14281b, 0.3, 0.6);
+  const hydrantMat = stdMat(0xd22a2a, 0.2, 0.6);
+  const urnMat = stdMat(0x2f3445, 0.4, 0.6);
+  const benchWood = stdMat(0x9a6a36, 0, 0.85);
+  const flowerBoxMat = stdMat(0x6b4423, 0, 0.9);
+  const flowerMats = [stdMat(0xff6fa5, 0, 0.8), stdMat(0xffd23a, 0, 0.8), stdMat(0xffffff, 0, 0.8)];
+  const flowerGeo = new THREE.SphereGeometry(0.24, 6, 5);
+  const lightRed = glowMat(0xff3030, 2.4);
+  const lightGreen = glowMat(0x39ff5a, 2.4);
+  const lightDim = stdMat(0x5a4a10, 0, 0.8);
+  const dumpster = (x: number, z: number, y0: number): void => {
+    block(x - 1.5, x + 1.5, z - 0.9, z + 0.9, y0, y0 + 1.6, binMat);
+    stat.add(box(3.1, 0.14, 1.9), binLid, x, y0 + 1.67, z);
+    for (let k = -2; k <= 2; k++) stat.add(box(0.1, 1.4, 1.94), binLid, x + k * 0.6, y0 + 0.8, z);
+  };
+  const hydrant = (x: number, z: number, y0: number): void => {
+    stat.add(cyl(0.3, 0.34, 1.0, 10), hydrantMat, x, y0 + 0.5, z);
+    stat.add(new THREE.SphereGeometry(0.32, 10, 8), hydrantMat, x, y0 + 1.05, z);
+    stat.add(box(0.9, 0.2, 0.2), hydrantMat, x, y0 + 0.65, z);
+    addCollider(x, z, 0.8, 0.8, y0, y0 + 1.3);
+  };
+  const urn = (x: number, z: number, y0: number): void => {
+    stat.add(cyl(0.42, 0.42, 1.2, 10), urnMat, x, y0 + 0.6, z);
+    stat.add(cyl(0.5, 0.5, 0.12, 10), pole, x, y0 + 1.26, z);
+    addCollider(x, z, 0.9, 0.9, y0, y0 + 1.3);
+  };
+  const bench = (x: number, z: number, y0: number, back: number): void => {
+    stat.add(box(2.8, 0.14, 0.9), benchWood, x, y0 + 0.8, z);
+    stat.add(box(2.8, 0.75, 0.1), benchWood, x, y0 + 1.25, z + back * 0.4);
+    for (const lx of [-1.2, 1.2]) stat.add(box(0.14, 0.8, 0.8), pole, x + lx, y0 + 0.4, z);
+    addCollider(x, z, 2.8, 0.9, y0, y0 + 1.6);
+  };
+  /** Светофор: столб на тротуаре, консоль над дорогой, головка (красный на восток, зелёный на запад). */
+  const trafficLight = (x: number, sz: number): void => {
+    const pz0 = sz * (STREET_IN - 1.5);
+    stat.add(cyl(0.14, 0.18, 6.4, 8), pole, x, 0.18 + 3.2, pz0);
+    addCollider(x, pz0, 0.4, 0.4, 0.18, 6.6);
+    stat.add(box(0.14, 0.14, 4.2), pole, x, 6.3, pz0 + sz * 2.1);
+    const hz = pz0 + sz * 3.9;
+    stat.add(box(0.55, 1.6, 0.5), pole, x, 5.3, hz);
+    for (const side of [-1, 1]) {
+      const top = side > 0 ? lightRed : lightDim;
+      const bot = side > 0 ? lightDim : lightGreen;
+      stat.add(new THREE.SphereGeometry(0.2, 8, 6), top, x + side * 0.3, 5.75, hz);
+      stat.add(new THREE.SphereGeometry(0.2, 8, 6), lightDim, x + side * 0.3, 5.3, hz);
+      stat.add(new THREE.SphereGeometry(0.2, 8, 6), bot, x + side * 0.3, 4.85, hz);
+    }
+  };
+  for (const sz of [-1, 1]) {
+    const zi = sz * 16.6;
+    for (const hx of [-29.25, -5.25, 15.75, 29.25]) hydrant(hx, zi, 0.18);
+    for (const ux of [-14.25, 3.75, 23.25]) urn(ux, zi, 0.18);
+    bench(-1, zi, 0.18, -sz);
+    bench(13, zi, 0.18, -sz);
+    dumpster(-38.5, sz * 16.9, 0.18);
+    dumpster(21, sz * 16.9, 0.18);
+    for (const lx of [-9.75, 8.25]) trafficLight(lx, sz);
+    // зазоры между фасадами кабинок: баки и ящики
+    for (const gx of [-16.9, 16.9]) {
+      dumpster(gx, sz * 30, 0.18);
+      crateAt(gx, 0.18, sz * 33.2);
+      if (gx > 0) crateAt(gx, 0.18 + CRATE, sz * 33.2);
+    }
+    // лотки с цветами среди ёлок за кабинками
+    for (let fx = -42; fx <= 42; fx += 12) {
+      stat.add(box(2.4, 0.5, 0.8), flowerBoxMat, fx, 0.38 + 0.25, sz * 37.2);
+      for (let k = 0; k < 6; k++) {
+        stat.add(flowerGeo, flowerMats[(k + Math.abs(fx)) % 3], fx - 0.95 + k * 0.38, 0.38 + 0.62, sz * 37.2 + (k % 2 ? 0.12 : -0.12));
+      }
+    }
+  }
+
   // ───── деревья-ёлки: ствол + 3 яруса-пирамиды (InstancedMesh) ─────
   const treeCount = treeSpots.length;
   const trunkMesh = new THREE.InstancedMesh(cyl(0.2, 0.28, 1.2, 8), stdMat(0x6b4423, 0, 0.9), treeCount);
@@ -2148,8 +2284,8 @@ export function buildLobby(): BuiltLobby {
   for (const sz of [-1, 1]) {
     for (const bx of bollardXs) {
       const bz = sz * bollardZ;
-      bollardMesh.setMatrixAt(bn++, m.compose(p.set(bx, 0.18 + 0.525, bz), q, sc));
-      addCollider(bx, bz, 0.28, 0.28, 0, 1.25);
+      bollardMesh.setMatrixAt(bn++, m.compose(p.set(bx, 0.18 + 0.735, bz), q, sc));
+      addCollider(bx, bz, 0.4, 0.4, 0, 1.6);
     }
   }
   bollardMesh.castShadow = true;
