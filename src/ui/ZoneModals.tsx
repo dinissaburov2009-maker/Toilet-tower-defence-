@@ -383,7 +383,6 @@ export function TradingModal({ onClose }: { onClose: () => void }) {
         </div>
       }
     >
-      <div className="tr-info">Online trading coming soon!</div>
       <div className="tr-list">
         {shown.map((s) => (
           <div key={s.name} className="tr-row off">
@@ -398,6 +397,7 @@ export function TradingModal({ onClose }: { onClose: () => void }) {
         ))}
         {shown.length === 0 && <div className="tr-info">No players found</div>}
       </div>
+      <div className="tr-info">Online trading coming soon!</div>
     </Modal>
   );
 }

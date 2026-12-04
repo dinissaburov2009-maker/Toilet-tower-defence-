@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { DIFFICULTIES, MAPS, MAP_IDS } from '../core/data/maps';
-import { LOADOUT_SLOTS, UNITS } from '../core/data/units';
+import { LOADOUT_SLOTS, UNIT_IDS, UNITS } from '../core/data/units';
 import type { Difficulty, MapId, UnitId } from '../core/types';
 import { sound } from '../audio/SoundEngine';
 import { useMatchStore } from '../store/matchStore';
@@ -89,18 +89,9 @@ function ArtUnits() {
   return (
     <svg viewBox="0 0 64 80" aria-hidden="true">
       <defs>
-        <linearGradient id="au-suit" x1="0" y1="0" x2="0" y2="1">
-          <Stop o={0} c="#34344a" />
-          <Stop o={1} c="#0e0e18" />
-        </linearGradient>
-        <linearGradient id="au-steel" x1="0" y1="0" x2="0" y2="1">
-          <Stop o={0} c="#f1f5fb" />
-          <Stop o={0.55} c="#b4bfd2" />
-          <Stop o={1} c="#7f8ba3" />
-        </linearGradient>
-        <linearGradient id="au-tie" x1="0" y1="0" x2="0" y2="1">
-          <Stop o={0} c="#ff5a5a" />
-          <Stop o={1} c="#b81414" />
+        <linearGradient id="au-steel" x1="0" y1="0" x2="1" y2="1">
+          <Stop o={0} c="#9aa6bd" />
+          <Stop o={1} c="#5c687e" />
         </linearGradient>
         <radialGradient id="au-lens" cx="0.4" cy="0.35" r="0.75">
           <Stop o={0} c="#d8fbff" />
@@ -108,27 +99,28 @@ function ArtUnits() {
           <Stop o={1} c="#0a4f9a" />
         </radialGradient>
         <radialGradient id="au-glow" cx="0.5" cy="0.5" r="0.5">
-          <stop offset="0" stopColor="#7fe3ff" stopOpacity="0.9" />
+          <stop offset="0" stopColor="#7fe3ff" stopOpacity="0.8" />
           <stop offset="1" stopColor="#7fe3ff" stopOpacity="0" />
         </radialGradient>
       </defs>
-      <path d="M5 80V55c0-10 9-16 27-16s27 6 27 16v25z" fill="url(#au-suit)" stroke={INK} strokeWidth="1.8" strokeLinejoin="round" />
-      <path d="M14 80V56l10-12 4 10-9 26zM50 80V56L40 44l-4 10 9 26z" fill="#1c1c2a" stroke={INK} strokeWidth="1.2" strokeLinejoin="round" />
-      <rect x="28" y="33" width="8" height="8" rx="2" fill="#8b95aa" stroke={INK} strokeWidth="1.4" />
-      <path d="M23 42l9 17 9-17-5-3h-8z" fill="#ffffff" stroke={INK} strokeWidth="1.6" strokeLinejoin="round" />
-      <path d="M23 42l7-3 2 6zM41 42l-7-3-2 6z" fill="#e4e8f0" stroke={INK} strokeWidth="1.2" strokeLinejoin="round" />
-      <path d="M29.6 46h4.8l-1 4h-2.8z" fill="url(#au-tie)" stroke={INK} strokeWidth="1.3" strokeLinejoin="round" />
-      <path d="M30.4 50h3.2l2.6 14-4.2 4.4-4.2-4.4z" fill="url(#au-tie)" stroke={INK} strokeWidth="1.4" strokeLinejoin="round" />
-      <circle cx="32" cy="19" r="19" fill="url(#au-glow)" />
-      <rect x="11" y="7" width="42" height="28" rx="7" fill="url(#au-steel)" stroke={INK} strokeWidth="1.9" />
-      <path d="M16 11h32" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" opacity="0.7" />
-      <rect x="16" y="13" width="32" height="17" rx="4.5" fill="#1b2335" stroke={INK} strokeWidth="1.5" />
-      <circle cx="32" cy="21.5" r="7" fill="url(#au-lens)" stroke={INK} strokeWidth="1.5" />
-      <circle cx="32" cy="21.5" r="3.2" fill="#0b3a78" opacity="0.7" />
-      <circle cx="29.6" cy="18.8" r="1.8" fill="#ffffff" />
-      <rect x="19" y="2" width="13" height="6" rx="2" fill="#9ba7bd" stroke={INK} strokeWidth="1.6" />
-      <circle cx="45" cy="5.5" r="3.6" fill="#8995ad" stroke={INK} strokeWidth="1.5" />
-      <circle cx="45" cy="5.5" r="1.1" fill="#dfe6f2" />
+      <path d="M52 52c5 0 7 4 7 10v10c0 3-2 4-4 4s-4-1-4-4z" fill="#181a24" stroke={INK} strokeWidth="2.4" strokeLinejoin="round" />
+      <path d="M10 80V58c0-10 8-16 22-16s22 6 22 16v22z" fill="#181a24" stroke={INK} strokeWidth="2.4" strokeLinejoin="round" />
+      <path d="M13 58c1-7 7-11 19-11" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" opacity="0.2" />
+      <path d="M14 80V60l9-12 5 9-8 23zM50 80V60l-9-12-5 9 8 23z" fill="#0c0e16" />
+      <rect x="28" y="34" width="8" height="10" rx="2" fill="#2a2e3c" stroke={INK} strokeWidth="1.6" />
+      <path d="M12 62C2 58 2 46 5 35" fill="none" stroke={INK} strokeWidth="9" strokeLinecap="round" />
+      <path d="M12 62C2 58 2 46 5 35" fill="none" stroke="#181a24" strokeWidth="5.4" strokeLinecap="round" />
+      <path d="M3 25h5l-1 9H2z" fill="#0a0a12" stroke={INK} strokeWidth="1.8" strokeLinejoin="round" />
+      <circle cx="5" cy="34" r="4" fill="#181a24" stroke={INK} strokeWidth="1.8" />
+      <rect x="1" y="19" width="14" height="7" rx="1.6" fill="#0a0a12" stroke={INK} strokeWidth="1.8" />
+      <path d="M3 21h10" stroke="#4a5670" strokeWidth="1.2" strokeLinecap="round" />
+      <circle cx="32" cy="21" r="19" fill="url(#au-glow)" />
+      <rect x="14" y="6" width="36" height="30" rx="7" fill="url(#au-steel)" stroke={INK} strokeWidth="2.4" />
+      <path d="M19 10h26" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" opacity="0.6" />
+      <rect x="19" y="13" width="26" height="18" rx="4.5" fill="#0a0a14" />
+      <circle cx="32" cy="22" r="7" fill="url(#au-lens)" stroke={INK} strokeWidth="1.2" />
+      <circle cx="29.6" cy="19.4" r="1.8" fill="#ffffff" />
+      <rect x="20" y="2" width="12" height="6" rx="2" fill="url(#au-steel)" stroke={INK} strokeWidth="1.8" />
     </svg>
   );
 }
@@ -255,7 +247,7 @@ function QuickMatchModal({ canPlay, slotIds, onClose }: { canPlay: boolean; slot
 
   const unlocked = isMapUnlocked(map);
   const req = MAP_UNLOCK[map];
-  const art = slotIds.slice(0, 2);
+  const pool = slotIds.length > 0 ? slotIds : UNIT_IDS;
 
   const go = (d: Difficulty): void => {
     sound.unlock();
@@ -278,10 +270,10 @@ function QuickMatchModal({ canPlay, slotIds, onClose }: { canPlay: boolean; slot
     if (!startMatch(map, d)) setMsg('Failed to start match.');
   };
 
-  const Art = (
+  const renderArt = (ids: readonly UnitId[]): ReactNode => (
     <span className="mm-art pt-bare">
-      {art.map((id, i) => (
-        <UnitIcon key={`${id}${i}`} id={id} size={72} />
+      {ids.map((id, i) => (
+        <UnitIcon key={`${id}${i}`} id={id} size={82} />
       ))}
     </span>
   );
@@ -302,14 +294,14 @@ function QuickMatchModal({ canPlay, slotIds, onClose }: { canPlay: boolean; slot
                 setMsg('');
               }}
             >
-              {Art}
+              {renderArt(i === 0 ? pool.slice(0, 1) : pool.length >= 2 ? pool.slice(0, 2) : UNIT_IDS.slice(0, 2))}
               <span className="mm-name">{MAPS[id].name}</span>
               <span className="mm-sub">{ok ? 'Pick a difficulty' : 'Locked'}</span>
             </button>
           );
         })}
         <button type="button" className="mm-card p" disabled={!canPlay} onClick={() => go('endless')}>
-          {Art}
+          {renderArt(UNIT_IDS.slice(0, 3))}
           <span className="mm-name">Endless</span>
           <span className="mm-sub">{MAPS[map].name}</span>
         </button>

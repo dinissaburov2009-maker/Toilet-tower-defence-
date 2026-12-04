@@ -30,11 +30,11 @@ const fmtLeft = (ms: number): string => {
 function BagIcon() {
   return (
     <svg viewBox="0 0 64 64" className="yu-tab-ico" aria-hidden="true">
-      <path d="M14 58c-4-14 0-26 18-26s22 12 18 26z" fill="#fff" stroke="#0a0a1a" strokeWidth="2.6" strokeLinejoin="round" />
-      <path d="M22 46q4 5 8 0M36 46q4 5 8 0" fill="none" stroke="#0a0a1a" strokeWidth="2.6" strokeLinecap="round" />
-      <rect x="18" y="8" width="24" height="20" rx="4" fill="#dfe6f2" stroke="#0a0a1a" strokeWidth="2.6" />
-      <rect x="22" y="13" width="16" height="9" rx="2" fill="#0a0a1a" />
-      <rect x="36" y="14" width="12" height="7" rx="2" fill="#fff" stroke="#0a0a1a" strokeWidth="2.4" />
+      <path d="M12 57c-4-12 0-24 20-24s24 12 20 24z" fill="#fff" stroke="#0a0a1a" strokeWidth="2.8" strokeLinejoin="round" />
+      <path d="M22 45q4 4 8 0M36 45q4 4 8 0" fill="none" stroke="#0a0a1a" strokeWidth="2.4" strokeLinecap="round" />
+      <rect x="17" y="7" width="26" height="22" rx="4" fill="#eef3fa" stroke="#0a0a1a" strokeWidth="2.8" />
+      <rect x="21" y="12" width="18" height="10" rx="2" fill="#0a0a1a" />
+      <rect x="38" y="13" width="12" height="8" rx="2" fill="#fff" stroke="#0a0a1a" strokeWidth="2.4" />
     </svg>
   );
 }
@@ -301,7 +301,7 @@ export function YourUnitsModal({ onClose, onOpenSummon }: Props) {
                   onClick={(e) => onTap(inst.uid, inst.unitId, e.currentTarget)}
                   aria-label={u.name}
                 >
-                  <UnitIcon id={inst.unitId} size={62} equipped={eq} />
+                  <UnitIcon id={inst.unitId} size={76} equipped={eq} />
                   <span className={`yu-cost ${sellMode ? 'sell' : ''}`}>{sellMode ? `+$${fmtNum(sellPrice(inst.unitId))}` : `$${fmtNum(u.placeCost)}`}</span>
                   {on && <span className="yu-sell-mark">SELL</span>}
                 </button>
