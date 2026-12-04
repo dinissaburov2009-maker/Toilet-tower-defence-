@@ -23,14 +23,14 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; outline:
 .btn:disabled { opacity: 0.45; }
 
 /* ── Редкости ── */
-.r-basic { --rc: #9aa7b8; }
-.r-uncommon { --rc: #4fd36a; }
-.r-rare { --rc: #3fa2ff; }
-.r-epic { --rc: #b45cff; }
-.r-legendary { --rc: #ffd23d; }
-.r-mythic { --rc: #ff4d5e; }
-.r-godly { --rc: #ffc83d; }
-.r-exclusive { --rc: #ff3df0; }
+.r-basic { --rc: #b6bcc6; }
+.r-uncommon { --rc: #2ee624; }
+.r-rare { --rc: #14b4ff; }
+.r-epic { --rc: #b026ff; }
+.r-legendary { --rc: #ffea00; }
+.r-mythic { --rc: #ff1a1a; }
+.r-godly { --rc: #ffc800; }
+.r-exclusive { --rc: #ff1ee6; }
 
 /* ── Боевой HUD ── */
 .bh { position: fixed; inset: 0; pointer-events: none; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
