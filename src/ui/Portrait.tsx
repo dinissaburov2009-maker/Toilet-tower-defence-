@@ -31,13 +31,15 @@ export function UnitIcon({ id, size = 56, equipped = false, locked = false, clas
       className={`pt-plate r-${def.rarity} ${locked ? 'locked' : ''} ${className}`}
       style={{ width: size, height: size }}
     >
-      {src ? (
-        <img className="pt-img" src={src} alt={def.name} draggable={false} />
-      ) : (
-        <span className="pt-ph" style={{ fontSize: size * 0.46 }}>
-          {def.name.charAt(0)}
-        </span>
-      )}
+      <span className="pt-clip">
+        {src ? (
+          <img className="pt-img" src={src} alt={def.name} draggable={false} />
+        ) : (
+          <span className="pt-ph" style={{ fontSize: size * 0.46 }}>
+            {def.name.charAt(0)}
+          </span>
+        )}
+      </span>
       {equipped && (
         <span className="pt-check">
           <svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true">
@@ -63,13 +65,15 @@ export function EnemyIcon({ id, size = 56, locked = false, className = '' }: Ene
   const def = ENEMIES[id];
   return (
     <div className={`pt-plate r-enemy ${locked ? 'locked' : ''} ${className}`} style={{ width: size, height: size }}>
-      {src ? (
-        <img className="pt-img" src={src} alt={def.name} draggable={false} />
-      ) : (
-        <span className="pt-ph" style={{ fontSize: size * 0.46 }}>
-          {def.name.charAt(0)}
-        </span>
-      )}
+      <span className="pt-clip">
+        {src ? (
+          <img className="pt-img" src={src} alt={def.name} draggable={false} />
+        ) : (
+          <span className="pt-ph" style={{ fontSize: size * 0.46 }}>
+            {def.name.charAt(0)}
+          </span>
+        )}
+      </span>
     </div>
   );
 }
