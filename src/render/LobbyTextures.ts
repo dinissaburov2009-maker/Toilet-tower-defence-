@@ -13,8 +13,8 @@ import type { MapDef, MapId, Rarity, UnitId } from '../core/types';
 //  ЧАСТЬ A5: постеры карт (Toilet City, Cameraman HQ), закрытые локации и Endless.
 // ═══════════════════════════════════════════════════════════════════════════
 
-/** Мировой масштаб брусчатки: одна текстура = 5.2 м. НЕ МЕНЯТЬ. */
-export const PAVE_K = 1 / 5.2;
+/** Мировой масштаб брусчатки: одна текстура = 3.8 м (плитка под размер ступней персонажа). */
+export const PAVE_K = 1 / 3.8;
 
 /** Детерминированный хэш 0..1 (одно и то же число → один и тот же результат). */
 export const hash = (n: number): number => {
@@ -1420,6 +1420,113 @@ function drawRune(g: CanvasRenderingContext2D, cx: number, cy: number, size: num
 }
 
 /** Прозрачный рунический круг активации на полу. Белый, тонируется материалом. */
+/**
+ * Металлическая платформа кабинки матча: тёмный стальной кант с фаской
+ * (светлая кромка сверху/слева, тёмная снизу/справа), внутри светло-серая
+ * матовая панель с рифлением, диагональным бликом, швами и угловыми заклёпками.
+ */
+export function podPadTexture(): THREE.CanvasTexture {
+  return canvasTex(256, 256, (g, w, h) => {
+    // стальной кант
+    g.fillStyle = '#3a3f49';
+    g.fillRect(0, 0, w, h);
+    const rim = 22;
+    // фаска канта: светлая сверху/слева, тёмная снизу/справа
+    g.fillStyle = '#6f7684';
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(w, 0);
+    g.lineTo(w - 4, 4);
+    g.lineTo(4, 4);
+    g.lineTo(4, h - 4);
+    g.lineTo(0, h);
+    g.closePath();
+    g.fill();
+    g.fillStyle = '#20242c';
+    g.beginPath();
+    g.moveTo(w, h);
+    g.lineTo(0, h);
+    g.lineTo(4, h - 4);
+    g.lineTo(w - 4, h - 4);
+    g.lineTo(w - 4, 4);
+    g.lineTo(w, 0);
+    g.closePath();
+    g.fill();
+
+    // внутренняя светло-серая панель
+    const px = rim;
+    const py = rim;
+    const pw = w - rim * 2;
+    const ph = h - rim * 2;
+    g.fillStyle = '#b4b9c2';
+    g.fillRect(px, py, pw, ph);
+
+    // рифление: тонкие параллельные насечки
+    g.save();
+    g.beginPath();
+    g.rect(px, py, pw, ph);
+    g.clip();
+    for (let y = py + 3; y < py + ph; y += 6) {
+      g.fillStyle = 'rgba(255, 255, 255, 0.16)';
+      g.fillRect(px, y, pw, 1.4);
+      g.fillStyle = 'rgba(40, 46, 58, 0.18)';
+      g.fillRect(px, y + 1.8, pw, 1.2);
+    }
+    // лёгкий диагональный отблеск
+    const sheen = g.createLinearGradient(px, py, px + pw, py + ph);
+    sheen.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    sheen.addColorStop(0.42, 'rgba(255, 255, 255, 0)');
+    sheen.addColorStop(0.5, 'rgba(255, 255, 255, 0.22)');
+    sheen.addColorStop(0.58, 'rgba(255, 255, 255, 0)');
+    sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    g.fillStyle = sheen;
+    g.fillRect(px, py, pw, ph);
+    // мелкая матовая зернистость
+    for (let i = 0; i < 260; i++) {
+      const gx = px + hash(i * 3 + 1) * pw;
+      const gy = py + hash(i * 3 + 2) * ph;
+      g.fillStyle = hash(i * 3 + 3) > 0.5 ? 'rgba(255, 255, 255, 0.10)' : 'rgba(30, 36, 48, 0.10)';
+      g.fillRect(gx, gy, 1.5, 1.5);
+    }
+    g.restore();
+
+    // швы панели: крест посередине и рамка по периметру панели
+    g.strokeStyle = 'rgba(30, 36, 48, 0.55)';
+    g.lineWidth = 1.5;
+    g.strokeRect(px + 0.75, py + 0.75, pw - 1.5, ph - 1.5);
+    g.beginPath();
+    g.moveTo(w / 2, py);
+    g.lineTo(w / 2, py + ph);
+    g.moveTo(px, h / 2);
+    g.lineTo(px + pw, h / 2);
+    g.stroke();
+    g.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(w / 2 + 1.5, py);
+    g.lineTo(w / 2 + 1.5, py + ph);
+    g.moveTo(px, h / 2 + 1.5);
+    g.lineTo(px + pw, h / 2 + 1.5);
+    g.stroke();
+
+    // заклёпки: 4 угловые + 4 по серединам сторон
+    const ro = rim / 2;
+    const rr = 4.2;
+    for (const [rx, ry] of [
+      [ro, ro],
+      [w - ro, ro],
+      [ro, h - ro],
+      [w - ro, h - ro],
+      [w / 2, ro],
+      [w / 2, h - ro],
+      [ro, h / 2],
+      [w - ro, h / 2],
+    ] as Array<[number, number]>) {
+      nailHead(g, rx, ry, rr);
+    }
+  });
+}
+
 export function portalPadTexture(): THREE.CanvasTexture {
   return canvasTex(512, 512, (g, w, h) => {
     g.clearRect(0, 0, w, h);
