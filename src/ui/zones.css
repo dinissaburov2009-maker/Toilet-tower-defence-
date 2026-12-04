@@ -35,41 +35,87 @@
 .zm-soon-ico { font-size: 64px; line-height: 1; }
 .zm-soon p { margin: 10px 0 0; font: 800 16px/1.4 system-ui, sans-serif; }
 
+/* ── AFK World: полноэкранный синий оверлей ── */
 .afk-hud {
   position: fixed;
-  z-index: 14;
-  left: 50%;
-  transform: translateX(-50%);
-  top: calc(var(--sat, 0px) + 62px);
-  width: min(340px, calc(100vw - 24px));
+  inset: 0;
+  z-index: 25;
   display: flex;
+  flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 10px;
-  padding: 8px 8px 8px 12px;
-  border-radius: 16px;
-  border: 2px solid rgba(45, 255, 176, 0.7);
-  background: linear-gradient(180deg, rgba(8, 40, 44, 0.92), rgba(6, 22, 36, 0.92));
-  box-shadow: 0 0 18px rgba(45, 255, 176, 0.3);
-}
-.afk-ico { font-size: 28px; line-height: 1; }
-.afk-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.afk-title { font: 900 14px/1 system-ui, sans-serif; color: #2dffb0; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5); }
-.afk-time { font: 800 12px/1.2 system-ui, sans-serif; opacity: 0.85; }
-.afk-earn { font: 800 12px/1.2 system-ui, sans-serif; color: #ffe27a; }
-.afk-bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.15); overflow: hidden; }
-.afk-bar > i { display: block; height: 100%; background: linear-gradient(90deg, #2dffb0, #00f0ff); transition: width 0.9s linear; }
-.afk-exit {
-  min-width: 64px;
-  min-height: 44px;
-  padding: 0 12px;
-  border-radius: 12px;
-  border: 2px solid rgba(255, 255, 255, 0.45);
-  background: linear-gradient(180deg, #ff6a6a, #c42a2a);
+  padding: calc(var(--sat, 0px) + 8px) calc(var(--sar, 0px) + 16px) calc(var(--sab, 0px) + 8px) calc(var(--sal, 0px) + 16px);
+  background: rgba(12, 118, 224, 0.88);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-family: var(--ui-font, system-ui, sans-serif);
   color: #fff;
-  font: 900 13px system-ui, sans-serif;
-  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+  text-align: center;
 }
-.afk-exit:active { transform: scale(0.96); }
+.afk-title {
+  font: italic 700 clamp(26px, 8vh, 52px) / 1.05 var(--ui-font, system-ui, sans-serif);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 6px var(--ink, #0a0a1a);
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
+}
+.afk-sub {
+  font: italic 700 clamp(15px, 4.2vh, 24px) / 1.1 var(--ui-font, system-ui, sans-serif);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 4px var(--ink, #0a0a1a);
+}
+.afk-earned {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 22px;
+  border-radius: 14px;
+  border: 2px solid #0a0a1a;
+  background: linear-gradient(90deg, #f29a00, #ffe600);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35), 0 0 16px rgba(255, 190, 0, 0.5);
+}
+.afk-gems { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; }
+.afk-num {
+  font: 700 clamp(28px, 8vh, 44px) / 1.1 var(--ui-font, system-ui, sans-serif);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 5px var(--ink, #0a0a1a);
+}
+.afk-num.sm { font-size: clamp(20px, 5.5vh, 30px); -webkit-text-stroke-width: 4px; }
+.afk-rate {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 700 clamp(15px, 4vh, 22px) / 1.1 var(--ui-font, system-ui, sans-serif);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 3.4px var(--ink, #0a0a1a);
+}
+.afk-note {
+  font: italic 700 clamp(13px, 3.4vh, 18px) / 1.1 var(--ui-font, system-ui, sans-serif);
+  color: #dff0ff;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 3px var(--ink, #0a0a1a);
+}
+.afk-exit {
+  margin-top: clamp(4px, 2vh, 14px);
+  min-width: 190px;
+  min-height: 56px;
+  padding: 0 24px;
+  border-radius: 12px;
+  border: 2px solid #0a0a1a;
+  background: linear-gradient(180deg, #ff3e3e, #c40000);
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.35), 0 3px 0 rgba(0, 0, 0, 0.35), 0 0 18px rgba(255, 40, 40, 0.6);
+  font: italic 900 28px var(--ui-font, system-ui, sans-serif);
+  color: #fff;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 4px #0a0a1a;
+  touch-action: manipulation;
+}
+.afk-exit:active { transform: translateY(2px) scale(0.97); }
+@media (max-height: 430px) {
+  .afk-hud { gap: 5px; }
+  .afk-earned { padding: 2px 16px; }
+  .afk-exit { min-height: 46px; font-size: 24px; }
+}
 
 /* ── PodBar: нижняя панель кабинки карты (над слотами колоды) ── */
 .pod-bar {
@@ -77,7 +123,7 @@
   z-index: 12;
   left: 50%;
   transform: translateX(-50%);
-  bottom: calc(var(--sab, 0px) + 150px);
+  bottom: calc(var(--sab, 0px) + 124px);
   width: min(430px, calc(100vw - 24px));
   display: flex;
   flex-direction: column;
@@ -90,17 +136,16 @@
   .pod-bar { bottom: calc(var(--sab, 0px) + 330px); }
 }
 @media (max-height: 430px) {
-  .pod-bar { bottom: calc(var(--sab, 0px) + 128px); width: min(380px, calc(100vw - 24px)); }
+  .pod-bar { bottom: calc(var(--sab, 0px) + 108px); width: min(380px, calc(100vw - 24px)); }
 }
 .pod-card,
 .pod-opts { pointer-events: auto; }
 .pod-card {
   padding: 8px 10px 10px;
   border-radius: 18px;
-  border: 3px solid #fff;
-  outline: 3px solid var(--ink, #0a0a1a);
-  background: linear-gradient(180deg, #3b9bff, #1f63d6);
-  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.4), 0 0 22px rgba(60, 150, 255, 0.45);
+  border: 2px solid rgba(130, 215, 255, 0.6);
+  background: linear-gradient(180deg, #2ba8ff 0%, #1d8cf2 100%);
+  box-shadow: 0 0 22px rgba(55, 165, 255, 0.7), 0 6px 14px rgba(0, 15, 55, 0.35);
   text-align: center;
 }
 .pod-title {
@@ -119,7 +164,7 @@
   min-height: 62px;
   padding: 4px 6px;
   border-radius: 12px;
-  border: 3px solid #0d2e7a;
+  border: 2px solid #0d2e7a;
   background: linear-gradient(180deg, #2d77e6, #1b4cb0);
   color: #fff;
   display: flex;
@@ -149,7 +194,7 @@
   flex: 1;
   min-height: 62px;
   border-radius: 14px;
-  border: 3px solid #0b5a1c;
+  border: 2px solid #0b5a1c;
   background: linear-gradient(180deg, #62f070 0%, #22c23a 48%, #17a02e 52%, #1fb836 100%);
   box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.55), 0 4px 0 rgba(0, 0, 0, 0.4);
   color: #fff;

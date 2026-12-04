@@ -100,7 +100,7 @@ function RankNode({ rank, index, total, claimed, shown, onToggle, onClaim }: Nod
       <button type="button" className={`rt-claim ${canClaim ? 'can' : ''}`} disabled={!canClaim} onClick={onClaim}>
         {label}
       </button>
-      <button type="button" className={`rt-i ${shown ? '' : 'off'}`} aria-label={`Награда ранга ${rank.name}`} aria-pressed={shown} onClick={onToggle}>
+      <button type="button" className={`rt-i ${shown ? '' : 'off'}`} aria-label={`Rank ${rank.name} reward`} aria-pressed={shown} onClick={onToggle}>
         i
       </button>
     </div>
@@ -194,13 +194,13 @@ export function RankTreeModal({ onClose }: { onClose: () => void }) {
   const units = progressUnits(totalDamage);
 
   return (
-    <div className="rt" role="dialog" aria-label="Ранги">
+    <div className="rt" role="dialog" aria-label="Ranks">
       <div className="rt-top">
         <div className="rt-drag">Drag to move</div>
         <button
           type="button"
           className="rt-x"
-          aria-label="Закрыть"
+          aria-label="Close"
           onClick={() => {
             uiClick();
             onClose();

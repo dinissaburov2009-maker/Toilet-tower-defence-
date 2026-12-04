@@ -5,7 +5,7 @@ import type { Difficulty, MapId } from '../core/types';
 import { sound } from '../audio/SoundEngine';
 import { useMatchStore } from '../store/matchStore';
 import { MAP_UNLOCK, useMetaStore } from '../store/metaStore';
-import { Modal, fmtNum, uiClick } from './common';
+import { CoinIcon, GemIcon, Modal, fmtNum, uiClick } from './common';
 
 /**
  * Окна и HUD, которые открываются при входе игрока в светящиеся зоны 3D-лобби:
@@ -32,9 +32,9 @@ export function startProblem(map: MapId): string | null {
   const meta = useMetaStore.getState();
   if (!meta.isMapUnlocked(map)) {
     const req = MAP_UNLOCK[map];
-    return req ? `Карта закрыта: пройди «${MAPS[req].name}».` : 'Карта закрыта.';
+    return req ? `Map locked: clear "${MAPS[req].name}" first.` : 'Map locked.';
   }
-  if (meta.loadout.length === 0) return 'Колода пуста — выбери юнитов в Units.';
+  if (meta.loadout.length === 0) return 'Deck is empty — select units in Units.';
   return null;
 }
 
@@ -73,7 +73,7 @@ export function MatchModal({ mapId, endlessOnly = false, canPlay = true, onClose
     sound.play('wave');
     if (!startMatch(map, d)) {
       setPending(null);
-      setMsg('Не удалось начать матч.');
+      setMsg('Failed to start match.');
     }
   };
 
@@ -86,7 +86,7 @@ export function MatchModal({ mapId, endlessOnly = false, canPlay = true, onClose
     }
     if (loadout.length === 0) {
       sound.play('hit');
-      setMsg('Колода пуста — выбери юнитов в Инвентаре (меню ☰).');
+      setMsg('Deck is empty — select units in Units.');
       return;
     }
     setMsg('');
@@ -117,7 +117,7 @@ export function MatchModal({ mapId, endlessOnly = false, canPlay = true, onClose
           <div className="zm-count-txt">
             {MAPS[map].name} · {DIFFICULTIES[pending].name}
             <br />
-            Матч начнётся автоматически
+            Match starts automatically
           </div>
           <button
             className="lb-btn"
@@ -126,14 +126,14 @@ export function MatchModal({ mapId, endlessOnly = false, canPlay = true, onClose
               setPending(null);
             }}
           >
-            Отмена
+            Cancel
           </button>
         </div>
       ) : (
         <>
           {endlessOnly ? (
             <>
-              <div className="lb-sec">Карта</div>
+              <div className="lb-sec">Select map</div>
               <div className="lb-maps">
                 {MAP_IDS.map((id) => {
                   const ok = isMapUnlocked(id);
@@ -149,17 +149,17 @@ export function MatchModal({ mapId, endlessOnly = false, canPlay = true, onClose
                     >
                       <span className="lb-map-ico">{ok ? MAP_ICON[id] : '🔒'}</span>
                       <b>{MAPS[id].name}</b>
-                      <small>{(bestEndless[id] ?? 0) > 0 ? `рекорд: волна ${bestEndless[id]}` : 'без рекорда'}</small>
+                      <small>{(bestEndless[id] ?? 0) > 0 ? `Best: wave ${bestEndless[id]}` : 'No record'}</small>
                     </button>
                   );
                 })}
               </div>
               <div className="lb-info">
-                HP базы {DIFFICULTIES.endless.baseHp} · старт {DIFFICULTIES.endless.startCash} Cash
-                {best > 0 ? ` · рекорд: волна ${best}` : ''}
+                Base HP {DIFFICULTIES.endless.baseHp} · start {DIFFICULTIES.endless.startCash} Cash
+                {best > 0 ? ` · Best: wave ${best}` : ''}
               </div>
               <button className="zm-endless-btn" disabled={!unlocked || !canPlay} onClick={() => choose('endless')}>
-                ☠ Старт Endless
+                ☠ Start Endless
               </button>
             </>
           ) : (
@@ -168,25 +168,25 @@ export function MatchModal({ mapId, endlessOnly = false, canPlay = true, onClose
                 <span className="zm-head-ico">{unlocked ? MAP_ICON[map] : '🔒'}</span>
                 <div>
                   <div className="zm-head-name">{MAPS[map].name}</div>
-                  <div className="zm-head-sub">Выбери сложность — старт через 3 секунды</div>
+                  <div className="zm-head-sub">Select difficulty</div>
                 </div>
               </div>
               <div className="lb-diffs">
                 {MAP_DIFFS.map((d) => (
                   <button key={d} className="lb-diff" disabled={!unlocked || !canPlay} onClick={() => choose(d)}>
                     <b>{DIFFICULTIES[d].name}</b>
-                    <small>{DIFFICULTIES[d].waves > 0 ? `${DIFFICULTIES[d].waves} волн` : '∞'}</small>
+                    <small>{DIFFICULTIES[d].waves > 0 ? `${DIFFICULTIES[d].waves} Waves` : '∞'}</small>
                     {cleared[`${map}:${d}`] && <span className="lb-done">✓</span>}
                   </button>
                 ))}
               </div>
               <div className="lb-info">
-                Easy: HP базы {DIFFICULTIES.easy.baseHp} · старт {DIFFICULTIES.easy.startCash} Cash
-                {best > 0 ? ` · рекорд Endless: волна ${best}` : ''}
+                Easy: Base HP {DIFFICULTIES.easy.baseHp} · start {DIFFICULTIES.easy.startCash} Cash
+                {best > 0 ? ` · Endless best: wave ${best}` : ''}
               </div>
             </>
           )}
-          {!unlocked && <p className="lb-note warn">Карта закрыта: пройди «{unlockName}» на любой сложности, кроме Endless.</p>}
+          {!unlocked && <p className="lb-note warn">Map locked: clear "{unlockName}" on any difficulty except Endless.</p>}
           {msg && <p className="lb-note warn">{msg}</p>}
         </>
       )}
@@ -246,7 +246,7 @@ export function PodBar({ title, count, players, endless, map, diff, problem, can
       )}
       <div className="pod-card">
         <div className="pod-title">{title}</div>
-        <div className="pod-sub">{endless ? `Карта: ${MAPS[map].name}` : DIFFICULTIES[diff].name}</div>
+        <div className="pod-sub">{endless ? `Map: ${MAPS[map].name}` : DIFFICULTIES[diff].name}</div>
         {problem && <div className="pod-warn">{problem}</div>}
         <div className="pod-row">
           <div className="pod-box">
@@ -265,7 +265,7 @@ export function PodBar({ title, count, players, endless, map, diff, problem, can
           </button>
           <button
             className="pod-box pod-players"
-            aria-label={endless ? 'Выбор карты' : 'Выбор сложности'}
+            aria-label={endless ? 'Select map' : 'Select difficulty'}
             onClick={() => {
               uiClick();
               setOpen((o) => !o);
@@ -288,7 +288,7 @@ export function MapLoading({ title }: { title: string }) {
   return (
     <div className="zm-loading" role="status">
       <div className="zm-loading-name">{title}</div>
-      <div className="zm-loading-sub">Загрузка…</div>
+      <div className="zm-loading-sub">Loading…</div>
       <div className="zm-loading-bar">
         <i />
       </div>
@@ -308,13 +308,13 @@ interface SoonProps {
 /** Витринная кабинка: карта появится позже; предлагаем рабочие карты. */
 export function SoonMapModal({ title, canPlay = true, onStart, onClose }: SoonProps) {
   const [msg, setMsg] = useState('');
-  const names = PLAYABLE_MAPS.map((id) => MAPS[id].name).join(' и ');
+  const names = PLAYABLE_MAPS.map((id) => MAPS[id].name).join(' and ');
   const pick = (id: MapId): void => {
     uiClick();
     const problem = startProblem(id);
     if (problem || !canPlay) {
       sound.play('hit');
-      setMsg(problem ?? 'Движок ещё загружается.');
+      setMsg(problem ?? 'Loading engine…');
       return;
     }
     onStart(id);
@@ -324,9 +324,9 @@ export function SoonMapModal({ title, canPlay = true, onStart, onClose }: SoonPr
       <div className="zm-soon">
         <div className="zm-soon-ico">🚧</div>
         <p>
-          Карта {title} появится позже.
+          {title} is coming soon!
           <br />
-          Пока доступны: {names}
+          Available maps: {names}
         </p>
       </div>
       <div className="zm-soon-btns">
@@ -363,6 +363,8 @@ export function TradingModal({ onClose }: { onClose: () => void }) {
     <Modal
       title="Trading"
       onClose={onClose}
+      wide
+      footerClass="tr-foot"
       footer={
         <div className="tr-search">
           <input
@@ -370,7 +372,7 @@ export function TradingModal({ onClose }: { onClose: () => void }) {
             type="text"
             inputMode="search"
             placeholder="Search"
-            aria-label="Поиск игрока"
+            aria-label="Search player"
             value={query}
             maxLength={24}
             onChange={(e) => setQuery(e.target.value)}
@@ -381,7 +383,7 @@ export function TradingModal({ onClose }: { onClose: () => void }) {
         </div>
       }
     >
-      <div className="tr-info">Онлайн-трейд в разработке — появится в следующем обновлении.</div>
+      <div className="tr-info">Online trading coming soon!</div>
       <div className="tr-list">
         {shown.map((s) => (
           <div key={s.name} className="tr-row off">
@@ -394,15 +396,13 @@ export function TradingModal({ onClose }: { onClose: () => void }) {
             </button>
           </div>
         ))}
-        {shown.length === 0 && <div className="tr-info">Никого не найдено</div>}
+        {shown.length === 0 && <div className="tr-info">No players found</div>}
       </div>
     </Modal>
   );
 }
 
-const pad2 = (n: number): string => (n < 10 ? `0${n}` : String(n));
-
-/** HUD AFK-режима: живёт, пока игрок стоит в зоне портала. */
+/** HUD AFK-режима: полноэкранный оверлей, живёт, пока игрок стоит в зоне портала. */
 export function AfkHud({ onExit }: { onExit: () => void }) {
   const [elapsed, setElapsed] = useState(0);
   const [earned, setEarned] = useState({ coins: 0, gems: 0 });
@@ -421,26 +421,31 @@ export function AfkHud({ onExit }: { onExit: () => void }) {
     }
   }, [elapsed]);
 
-  const left = AFK_TICK_SEC - (elapsed % AFK_TICK_SEC);
-  const pct = ((AFK_TICK_SEC - left) / AFK_TICK_SEC) * 100;
-
   return (
-    <div className="afk-hud">
-      <span className="afk-ico">🌀</span>
-      <div className="afk-body">
-        <div className="afk-title">AFK World</div>
-        <div className="afk-time">
-          {pad2(Math.floor(elapsed / 60))}:{pad2(elapsed % 60)} · награда через {left} с (+{AFK_COINS} 🪙 +{AFK_GEMS} 💎)
-        </div>
-        <div className="afk-earn">
-          За сессию: +{fmtNum(earned.coins)} 🪙 +{fmtNum(earned.gems)} 💎
-        </div>
-        <div className="afk-bar">
-          <i style={{ width: `${pct}%` }} />
-        </div>
+    <div className="afk-hud" role="status">
+      <div className="afk-title">Welcome to the AFK World!</div>
+      <div className="afk-sub">Stay here to earn coins while AFK</div>
+      <div className="afk-earned">
+        <span className="afk-num">{fmtNum(earned.coins)}</span>
+        <CoinIcon size={34} />
+        {earned.gems > 0 && (
+          <span className="afk-gems">
+            <span className="afk-num sm">+{fmtNum(earned.gems)}</span>
+            <GemIcon size={26} />
+          </span>
+        )}
       </div>
+      <div className="afk-rate">
+        <span>
+          {AFK_TICK_SEC}s = +{AFK_COINS}
+        </span>
+        <CoinIcon size={22} />
+        <span>+{AFK_GEMS}</span>
+        <GemIcon size={20} />
+      </div>
+      <div className="afk-note">Coin Boosts will work</div>
       <button className="afk-exit" onClick={onExit}>
-        Выйти
+        Leave
       </button>
     </div>
   );
