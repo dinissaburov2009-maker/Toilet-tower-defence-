@@ -38,7 +38,13 @@ export function UnitIcon({ id, size = 56, equipped = false, locked = false, clas
           {def.name.charAt(0)}
         </span>
       )}
-      {equipped && <span className="pt-check">✓</span>}
+      {equipped && (
+        <span className="pt-check">
+          <svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true">
+            <path d="M9.4 20.2L3.2 14l3.2-3.2 3 3L18 5.2l3.2 3.2z" fill="#2ee840" stroke="#0a0a1a" strokeWidth="2.2" strokeLinejoin="round" />
+          </svg>
+        </span>
+      )}
     </div>
   );
 }
