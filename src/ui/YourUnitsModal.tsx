@@ -25,9 +25,9 @@ const fmtLeft = (ms: number): string => {
 function BagIcon() {
   return (
     <svg viewBox="0 0 64 64" className="yu-tab-ico" aria-hidden="true">
-      <path d="M14 58c-4-14 0-26 18-26s22 12 18 26z" fill="#fff" stroke="#0a0a1a" strokeWidth="3.4" strokeLinejoin="round" />
+      <path d="M14 58c-4-14 0-26 18-26s22 12 18 26z" fill="#fff" stroke="#0a0a1a" strokeWidth="2.6" strokeLinejoin="round" />
       <path d="M22 46q4 5 8 0M36 46q4 5 8 0" fill="none" stroke="#0a0a1a" strokeWidth="2.6" strokeLinecap="round" />
-      <rect x="18" y="8" width="24" height="20" rx="4" fill="#dfe6f2" stroke="#0a0a1a" strokeWidth="3.4" />
+      <rect x="18" y="8" width="24" height="20" rx="4" fill="#dfe6f2" stroke="#0a0a1a" strokeWidth="2.6" />
       <rect x="22" y="13" width="16" height="9" rx="2" fill="#0a0a1a" />
       <rect x="36" y="14" width="12" height="7" rx="2" fill="#fff" stroke="#0a0a1a" strokeWidth="2.4" />
     </svg>
@@ -37,17 +37,34 @@ function BagIcon() {
 function TicketsIcon() {
   return (
     <svg viewBox="0 0 64 64" className="yu-tab-ico" aria-hidden="true">
+      <defs>
+        <linearGradient id="yuTkB" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#6cc4ff" />
+          <stop offset="1" stopColor="#1f74e6" />
+        </linearGradient>
+        <linearGradient id="yuTkO" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffd467" />
+          <stop offset="1" stopColor="#f08a14" />
+        </linearGradient>
+        <linearGradient id="yuTkG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#7cf08a" />
+          <stop offset="1" stopColor="#1fa836" />
+        </linearGradient>
+      </defs>
       <g transform="rotate(-14 32 32)">
-        <rect x="6" y="14" width="40" height="18" rx="4" fill="#2f9bff" stroke="#0a0a1a" strokeWidth="3" />
+        <rect x="6" y="14" width="40" height="18" rx="4" fill="url(#yuTkB)" stroke="#0a0a1a" strokeWidth="2.2" />
+        <rect x="9" y="16.5" width="34" height="4" rx="2" fill="#fff" opacity="0.35" />
       </g>
       <g transform="rotate(10 32 32)">
-        <rect x="18" y="10" width="40" height="18" rx="4" fill="#ffb030" stroke="#0a0a1a" strokeWidth="3" />
-        <text x="46" y="24" textAnchor="middle" fontFamily="Arial Black, Arial, sans-serif" fontWeight="900" fontSize="13" fill="#fff" stroke="#0a0a1a" strokeWidth="2.4" paintOrder="stroke">
+        <rect x="18" y="10" width="40" height="18" rx="4" fill="url(#yuTkO)" stroke="#0a0a1a" strokeWidth="2.2" />
+        <rect x="21" y="12.5" width="34" height="4" rx="2" fill="#fff" opacity="0.35" />
+        <text x="46" y="24" textAnchor="middle" fontFamily="Arial Black, Arial, sans-serif" fontWeight="900" fontSize="13" fill="#fff" stroke="#0a0a1a" strokeWidth="2.2" paintOrder="stroke">
           x2
         </text>
       </g>
-      <rect x="10" y="32" width="40" height="22" rx="5" fill="#35c24a" stroke="#0a0a1a" strokeWidth="3.4" />
-      <text x="36" y="49" textAnchor="middle" fontFamily="Arial Black, Arial, sans-serif" fontWeight="900" fontSize="16" fill="#fff" stroke="#0a0a1a" strokeWidth="2.8" paintOrder="stroke">
+      <rect x="10" y="32" width="40" height="22" rx="5" fill="url(#yuTkG)" stroke="#0a0a1a" strokeWidth="2.4" />
+      <rect x="13" y="34.5" width="34" height="4.5" rx="2.2" fill="#fff" opacity="0.35" />
+      <text x="36" y="49" textAnchor="middle" fontFamily="Arial Black, Arial, sans-serif" fontWeight="900" fontSize="16" fill="#fff" stroke="#0a0a1a" strokeWidth="2.6" paintOrder="stroke">
         x2
       </text>
     </svg>
@@ -117,7 +134,7 @@ export function YourUnitsModal({ onClose, onOpenSummon }: Props) {
     if (sellMode) {
       if (inDeck(uid)) {
         sound.play('hit');
-        setMsg('Юнит в колоде — сначала сними его (Unequip).');
+        setMsg('Unit is equipped — unequip it first.');
         return;
       }
       setConfirm(false);
@@ -146,7 +163,7 @@ export function YourUnitsModal({ onClose, onOpenSummon }: Props) {
     const n = picked.length;
     const g = sellInstances(picked);
     sound.play(g > 0 ? 'coin' : 'hit');
-    setMsg(g > 0 ? `Продано: ${n} шт. · +$${fmtNum(g)}` : 'Нельзя продать последнего юнита коллекции.');
+    setMsg(g > 0 ? `Sold ${n} · +$${fmtNum(g)}` : 'Cannot sell your last unit.');
     setPicked([]);
     setConfirm(false);
   };
@@ -156,7 +173,7 @@ export function YourUnitsModal({ onClose, onOpenSummon }: Props) {
     const was = inDeck(tip.uid);
     if (!toggleLoadoutInstance(tip.uid)) {
       sound.play('hit');
-      setMsg(`Колода полна (${LOADOUT_SLOTS}/${LOADOUT_SLOTS}) — сними кого-нибудь.`);
+      setMsg(`Deck is full (${LOADOUT_SLOTS}/${LOADOUT_SLOTS}) — unequip a unit first.`);
       setTip(null);
       return;
     }
@@ -175,7 +192,7 @@ export function YourUnitsModal({ onClose, onOpenSummon }: Props) {
       </button>
       <button type="button" className={`yu-tab ${tab === 'items' ? 'on' : ''}`} onClick={() => { uiClick(); setTab('items'); setTip(null); setSellMode(false); }}>
         <span className="yu-tab-lbl">Items</span>
-        <span className="yu-tab-box">
+        <span className="yu-tab-box bare">
           <TicketsIcon />
         </span>
       </button>

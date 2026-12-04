@@ -23,6 +23,67 @@ function bestRarity(list: SummonResult[]): Rarity {
   return best;
 }
 
+function BasicCrateArt() {
+  return (
+    <svg viewBox="0 0 64 48" className="sc-crate-art" aria-hidden="true">
+      <defs>
+        <linearGradient id="bcBody" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#a9bfdc" />
+          <stop offset="1" stopColor="#4d6788" />
+        </linearGradient>
+        <linearGradient id="bcLid" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#e2eefc" />
+          <stop offset="1" stopColor="#8aa4c6" />
+        </linearGradient>
+      </defs>
+      <ellipse cx="32" cy="45" rx="26" ry="3" fill="rgba(0,0,0,0.28)" />
+      <path d="M22 10q0-6 10-6t10 6" fill="none" stroke="#0a0a1a" strokeWidth="2" strokeLinecap="round" />
+      <rect x="6" y="18" width="52" height="26" rx="4" fill="url(#bcBody)" stroke="#0a0a1a" strokeWidth="2" />
+      <rect x="4" y="9" width="56" height="13" rx="4" fill="url(#bcLid)" stroke="#0a0a1a" strokeWidth="2" />
+      <path d="M16 22v22M48 22v22" stroke="#2f4560" strokeWidth="2.2" />
+      <rect x="22" y="12" width="20" height="3" rx="1.5" fill="#35d4ff" />
+      <rect x="26" y="20" width="12" height="9" rx="2" fill="#ffd54a" stroke="#0a0a1a" strokeWidth="1.8" />
+      <circle cx="32" cy="24.5" r="1.6" fill="#0a0a1a" />
+      <circle cx="11" cy="14" r="1.5" fill="#f2f7ff" />
+      <circle cx="53" cy="14" r="1.5" fill="#f2f7ff" />
+      <circle cx="11" cy="39" r="1.5" fill="#dbe7f8" />
+      <circle cx="53" cy="39" r="1.5" fill="#dbe7f8" />
+    </svg>
+  );
+}
+
+function MythicCrateArt() {
+  return (
+    <svg viewBox="0 0 64 48" className="sc-crate-art" aria-hidden="true">
+      <defs>
+        <linearGradient id="mcBody" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#3a1520" />
+          <stop offset="1" stopColor="#0d0508" />
+        </linearGradient>
+        <linearGradient id="mcLid" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#5a2231" />
+          <stop offset="1" stopColor="#1a0a10" />
+        </linearGradient>
+        <radialGradient id="mcGlow" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor="#ff4a3a" stopOpacity="0.85" />
+          <stop offset="1" stopColor="#ff4a3a" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <circle cx="32" cy="26" r="23" fill="url(#mcGlow)" />
+      <ellipse cx="32" cy="45" rx="26" ry="3" fill="rgba(0,0,0,0.35)" />
+      <rect x="6" y="18" width="52" height="26" rx="4" fill="url(#mcBody)" stroke="#0a0a1a" strokeWidth="2" />
+      <rect x="4" y="9" width="56" height="13" rx="4" fill="url(#mcLid)" stroke="#0a0a1a" strokeWidth="2" />
+      <path d="M8 22h48" stroke="#ff3b3b" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M16 22v22M48 22v22" stroke="#6a1a22" strokeWidth="2.2" />
+      <path d="M8 9l3-5 3 5M50 9l3-5 3 5" fill="#ff3b3b" stroke="#0a0a1a" strokeWidth="1.4" strokeLinejoin="round" />
+      <path d="M32 20l7 8-7 10-7-10z" fill="#ff4a3a" stroke="#0a0a1a" strokeWidth="1.8" strokeLinejoin="round" />
+      <path d="M32 23l3.4 5-3.4 4.4-3.4-4.4z" fill="#ffd0a0" />
+      <circle cx="11" cy="14" r="1.5" fill="#ff7a6a" />
+      <circle cx="53" cy="14" r="1.5" fill="#ff7a6a" />
+    </svg>
+  );
+}
+
 function Money({ crate, amount }: { crate: CrateKind; amount: number }) {
   return (
     <span className="sc-money">
@@ -252,7 +313,7 @@ export function SummonModal({ onClose, onOpenIndex }: Props) {
                     setMsg('');
                   }}
                 >
-                  <span className="box" />
+                  {c === 'mythic' ? <MythicCrateArt /> : <BasicCrateArt />}
                   <span className="sc-crate-name">{CRATES[c].name}</span>
                   <Money crate={c} amount={CRATES[c].cost} />
                 </button>
