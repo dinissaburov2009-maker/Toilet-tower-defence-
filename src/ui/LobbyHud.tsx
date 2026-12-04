@@ -41,33 +41,33 @@ const DIFF_COLOR: Record<Difficulty, string> = { easy: 'green', normal: 'blue', 
 /** Страницы лога: от старых к новым (как X/Y в референсе — последняя страница самая свежая). */
 const UPDATE_LOG: { ver: string; items: string[] }[] = [
   {
-    ver: 'v0.2 — Персонаж',
-    items: ['Аватар от 3-го лица, джойстик и кнопка прыжка', 'Небо с облаками, IBL-отражения, чёткие тени'],
+    ver: 'v0.2 — Character',
+    items: ['Third-person avatar with joystick and jump button', 'Cloudy sky, IBL reflections and crisp shadows'],
   },
   {
-    ver: 'v0.3 — Живая площадь',
-    items: ['Сцена Summon с табло шансов', 'Платформы Matchmaking: Toilet City, Endless, Cameraman HQ', 'AFK World: +10 Coins и +1 Gem каждые 15 с', 'Trading Plaza (скоро онлайн)'],
+    ver: 'v0.3 — Living Plaza',
+    items: ['Summon stage with odds board', 'Matchmaking pads: Toilet City, Endless, Cameraman HQ', 'AFK World: +10 Coins and +1 Gem every 15s', 'Trading Plaza (online soon)'],
   },
   {
     ver: 'v0.4 — Roblox Comic UI',
-    items: ['3D-портреты юнитов и врагов вместо эмодзи', 'Новый HUD лобби: меню, ранг, валюта и колода из 5 слотов', 'Быстрый Matchmaking прямо из HUD', 'Окна в глянцевом комикс-стиле'],
+    items: ['3D unit and enemy portraits instead of emoji', 'New lobby HUD: menu, rank, currency and a 5-slot deck', 'Quick Matchmaking right from the HUD', 'Glossy comic-style windows'],
   },
   {
     ver: 'v0.5 — Index, Shop, Quests',
     items: [
-      'Index!: каталог юнитов и врагов, враги открываются первым убийством',
-      'Exclusive Shop!: Titan Crate, Spider Crate, бустеры, ежедневная награда и промокоды',
-      'Quests!: квесты с прогрессом и наградами (Coins, Gems, XP, бустеры)',
-      'Бустеры 2x Coins и 2x Luck работают: активация в Units -> Items',
+      'Index!: unit and enemy catalog, enemies unlock on first kill',
+      'Exclusive Shop!: Titan Crate, Spider Crate, boosters, daily reward and promo codes',
+      'Quests!: quests with progress and rewards (Coins, Gems, XP, boosters)',
+      '2x Coins and 2x Luck boosters work: activate in Units -> Items',
     ],
   },
   {
-    ver: 'v0.6 — Этап 1: ядро',
+    ver: 'v0.6 — Stage 1: Core',
     items: [
-      '8 редкостей, 10 юнитов (TV Woman, Pumpkin Farmer), 6 сложностей',
-      'Карты Toilet City и Cameraman HQ',
-      'Ранги по Total Damage, Basic / Mythic / Spider / Titan Crate',
-      'Скорость 1x / 1.5x / 2x, лимит 15 юнитов на карту',
+      '8 rarities, 10 units (TV Woman, Pumpkin Farmer), 6 difficulties',
+      'Toilet City and Cameraman HQ maps',
+      'Ranks by Total Damage, Basic / Mythic / Spider / Titan Crate',
+      '1x / 1.5x / 2x speed, 15-unit limit per map',
     ],
   },
 ];
@@ -81,16 +81,54 @@ const LOG_PAGES = UPDATE_LOG.map((u) => {
 
 const INK = '#0a0a1a';
 
+function Stop({ o, c }: { o: number; c: string }) {
+  return <stop offset={o} stopColor={c} />;
+}
+
 function ArtUnits() {
   return (
     <svg viewBox="0 0 64 80" aria-hidden="true">
-      <path d="M8 80V52c0-9 8-14 24-14s24 5 24 14v28z" fill="#15151f" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
-      <path d="M25 40l7 14 7-14z" fill="#f2f2f2" stroke={INK} strokeWidth="2" strokeLinejoin="round" />
-      <path d="M32 46l-3 16 3 4 3-4z" fill="#d42a2a" stroke={INK} strokeWidth="1.6" strokeLinejoin="round" />
-      <rect x="15" y="6" width="34" height="27" rx="5" fill="#cfd6e2" stroke={INK} strokeWidth="3" />
-      <rect x="20" y="11" width="24" height="12" rx="2" fill="#2a3346" stroke={INK} strokeWidth="2" />
-      <circle cx="32" cy="17" r="4" fill="#7fd6ff" stroke={INK} strokeWidth="1.6" />
-      <rect x="22" y="1" width="9" height="6" rx="2" fill="#aab3c4" stroke={INK} strokeWidth="2" />
+      <defs>
+        <linearGradient id="au-suit" x1="0" y1="0" x2="0" y2="1">
+          <Stop o={0} c="#34344a" />
+          <Stop o={1} c="#0e0e18" />
+        </linearGradient>
+        <linearGradient id="au-steel" x1="0" y1="0" x2="0" y2="1">
+          <Stop o={0} c="#f1f5fb" />
+          <Stop o={0.55} c="#b4bfd2" />
+          <Stop o={1} c="#7f8ba3" />
+        </linearGradient>
+        <linearGradient id="au-tie" x1="0" y1="0" x2="0" y2="1">
+          <Stop o={0} c="#ff5a5a" />
+          <Stop o={1} c="#b81414" />
+        </linearGradient>
+        <radialGradient id="au-lens" cx="0.4" cy="0.35" r="0.75">
+          <Stop o={0} c="#d8fbff" />
+          <Stop o={0.45} c="#34b8ff" />
+          <Stop o={1} c="#0a4f9a" />
+        </radialGradient>
+        <radialGradient id="au-glow" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor="#7fe3ff" stopOpacity="0.9" />
+          <stop offset="1" stopColor="#7fe3ff" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <path d="M5 80V55c0-10 9-16 27-16s27 6 27 16v25z" fill="url(#au-suit)" stroke={INK} strokeWidth="1.8" strokeLinejoin="round" />
+      <path d="M14 80V56l10-12 4 10-9 26zM50 80V56L40 44l-4 10 9 26z" fill="#1c1c2a" stroke={INK} strokeWidth="1.2" strokeLinejoin="round" />
+      <rect x="28" y="33" width="8" height="8" rx="2" fill="#8b95aa" stroke={INK} strokeWidth="1.4" />
+      <path d="M23 42l9 17 9-17-5-3h-8z" fill="#ffffff" stroke={INK} strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M23 42l7-3 2 6zM41 42l-7-3-2 6z" fill="#e4e8f0" stroke={INK} strokeWidth="1.2" strokeLinejoin="round" />
+      <path d="M29.6 46h4.8l-1 4h-2.8z" fill="url(#au-tie)" stroke={INK} strokeWidth="1.3" strokeLinejoin="round" />
+      <path d="M30.4 50h3.2l2.6 14-4.2 4.4-4.2-4.4z" fill="url(#au-tie)" stroke={INK} strokeWidth="1.4" strokeLinejoin="round" />
+      <circle cx="32" cy="19" r="19" fill="url(#au-glow)" />
+      <rect x="11" y="7" width="42" height="28" rx="7" fill="url(#au-steel)" stroke={INK} strokeWidth="1.9" />
+      <path d="M16 11h32" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" opacity="0.7" />
+      <rect x="16" y="13" width="32" height="17" rx="4.5" fill="#1b2335" stroke={INK} strokeWidth="1.5" />
+      <circle cx="32" cy="21.5" r="7" fill="url(#au-lens)" stroke={INK} strokeWidth="1.5" />
+      <circle cx="32" cy="21.5" r="3.2" fill="#0b3a78" opacity="0.7" />
+      <circle cx="29.6" cy="18.8" r="1.8" fill="#ffffff" />
+      <rect x="19" y="2" width="13" height="6" rx="2" fill="#9ba7bd" stroke={INK} strokeWidth="1.6" />
+      <circle cx="45" cy="5.5" r="3.6" fill="#8995ad" stroke={INK} strokeWidth="1.5" />
+      <circle cx="45" cy="5.5" r="1.1" fill="#dfe6f2" />
     </svg>
   );
 }
@@ -98,14 +136,32 @@ function ArtUnits() {
 function ArtShop() {
   return (
     <svg viewBox="0 0 64 80" aria-hidden="true">
-      <path d="M14 30c0-18 6-24 18-24s18 6 18 24" fill="none" stroke={INK} strokeWidth="9" strokeLinecap="round" />
-      <path d="M14 30c0-18 6-24 18-24s18 6 18 24" fill="none" stroke="#c9d2e4" strokeWidth="5" strokeLinecap="round" />
-      <circle cx="24" cy="34" r="6" fill="#ffd23a" stroke={INK} strokeWidth="2" />
-      <circle cx="38" cy="32" r="6" fill="#3db0ff" stroke={INK} strokeWidth="2" />
-      <rect x="29" y="28" width="9" height="9" fill="#a24bff" stroke={INK} strokeWidth="2" />
-      <path d="M5 38h54l-6 36c-1 3-3 4-6 4H17c-3 0-5-1-6-4z" fill="#e8302c" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
-      <path d="M20 44v28M32 44v28M44 44v28M9 54h46M12 66h40" stroke="#8c1410" strokeWidth="2.4" />
-      <path d="M8 40h48" stroke="#ff8a80" strokeWidth="2.4" />
+      <defs>
+        <linearGradient id="as-bag" x1="0" y1="0" x2="0" y2="1">
+          <Stop o={0} c="#ff6a5e" />
+          <Stop o={1} c="#c41d1a" />
+        </linearGradient>
+        <linearGradient id="as-handle" x1="0" y1="0" x2="0" y2="1">
+          <Stop o={0} c="#f4f7ff" />
+          <Stop o={1} c="#a9b6d0" />
+        </linearGradient>
+        <radialGradient id="as-gold" cx="0.35" cy="0.3" r="0.8">
+          <Stop o={0} c="#fff6a8" />
+          <Stop o={1} c="#f0a800" />
+        </radialGradient>
+        <radialGradient id="as-blue" cx="0.35" cy="0.3" r="0.8">
+          <Stop o={0} c="#c4f0ff" />
+          <Stop o={1} c="#1f8fe0" />
+        </radialGradient>
+      </defs>
+      <path d="M15 32c0-17 5-24 17-24s17 7 17 24" fill="none" stroke={INK} strokeWidth="7" strokeLinecap="round" />
+      <path d="M15 32c0-17 5-24 17-24s17 7 17 24" fill="none" stroke="url(#as-handle)" strokeWidth="4" strokeLinecap="round" />
+      <circle cx="23" cy="33" r="6.5" fill="url(#as-gold)" stroke={INK} strokeWidth="1.8" />
+      <path d="M32 27l7 6-3.5 8h-7L25 33z" fill="url(#as-blue)" stroke={INK} strokeWidth="1.8" strokeLinejoin="round" transform="translate(5 -3)" />
+      <rect x="31" y="27" width="8" height="8" rx="1.5" fill="#b565ff" stroke={INK} strokeWidth="1.8" />
+      <path d="M5 38h54l-5.5 36c-.6 3.2-2.6 4.6-5.8 4.6H16.3c-3.2 0-5.2-1.4-5.8-4.6z" fill="url(#as-bag)" stroke={INK} strokeWidth="1.9" strokeLinejoin="round" />
+      <path d="M21 46v28M32 46v28M43 46v28M9 56h46M12 67h40" fill="none" stroke="#8c1410" strokeWidth="1.4" opacity="0.55" />
+      <path d="M8 41h48" stroke="#ffb0a8" strokeWidth="2.4" strokeLinecap="round" />
     </svg>
   );
 }
@@ -113,10 +169,20 @@ function ArtShop() {
 function ArtTrading() {
   return (
     <svg viewBox="0 0 64 80" aria-hidden="true">
-      <path d="M2 50l18-18v10h30v16H20v10z" fill="#e0262a" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
-      <path d="M62 24L44 6v10H16v16h28v10z" fill="#3fdc3f" stroke={INK} strokeWidth="3" strokeLinejoin="round" transform="translate(0 4)" />
-      <path d="M8 49l12-12" stroke="#ff9a9a" strokeWidth="2.4" strokeLinecap="round" />
-      <path d="M20 14h24" stroke="#b6ffb6" strokeWidth="2.4" strokeLinecap="round" transform="translate(0 4)" />
+      <defs>
+        <linearGradient id="at-red" x1="0" y1="0" x2="0" y2="1">
+          <Stop o={0} c="#ff6a6a" />
+          <Stop o={1} c="#c71a1f" />
+        </linearGradient>
+        <linearGradient id="at-green" x1="0" y1="0" x2="0" y2="1">
+          <Stop o={0} c="#7dff7d" />
+          <Stop o={1} c="#1fa82a" />
+        </linearGradient>
+      </defs>
+      <path d="M2 52l19-19v10h30v17H21v10z" fill="url(#at-red)" stroke={INK} strokeWidth="1.9" strokeLinejoin="round" />
+      <path d="M62 28L43 9v10H13v17h30v10z" fill="url(#at-green)" stroke={INK} strokeWidth="1.9" strokeLinejoin="round" transform="translate(0 2)" />
+      <path d="M8 51l12-12" stroke="#ffc2c2" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M20 17h22" stroke="#d6ffd6" strokeWidth="2.4" strokeLinecap="round" transform="translate(0 2)" />
     </svg>
   );
 }
@@ -124,10 +190,21 @@ function ArtTrading() {
 function ArtQuests() {
   return (
     <svg viewBox="0 0 64 80" aria-hidden="true">
-      <path d="M12 8h34c4 0 6 3 6 6v50c0 5-3 8-8 8H18c-5 0-8-3-8-8V20" fill="#f6e6bd" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
-      <path d="M12 8c-5 0-8 3-8 7s3 7 8 7h8V8z" fill="#e6cf96" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
-      <path d="M22 28h24M22 38h24M22 48h14" stroke="#b79a5c" strokeWidth="3" strokeLinecap="round" />
-      <path d="M58 6c-10 4-18 14-22 30l6-4c2-6 6-12 16-26z" fill="#e8532a" stroke={INK} strokeWidth="2.4" strokeLinejoin="round" />
+      <defs>
+        <linearGradient id="aq-paper" x1="0" y1="0" x2="1" y2="1">
+          <Stop o={0} c="#fff3cf" />
+          <Stop o={1} c="#ecd596" />
+        </linearGradient>
+        <linearGradient id="aq-quill" x1="0" y1="0" x2="1" y2="1">
+          <Stop o={0} c="#ff8a4a" />
+          <Stop o={1} c="#d63a1a" />
+        </linearGradient>
+      </defs>
+      <path d="M12 8h34c4 0 6 3 6 6v50c0 5-3 8-8 8H18c-5 0-8-3-8-8V20" fill="url(#aq-paper)" stroke={INK} strokeWidth="1.9" strokeLinejoin="round" />
+      <path d="M12 8c-5 0-8 3-8 7s3 7 8 7h8V8z" fill="#e6cf96" stroke={INK} strokeWidth="1.9" strokeLinejoin="round" />
+      <path d="M22 28h24M22 38h24M22 48h14" stroke="#b79a5c" strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M58 6c-10 4-18 14-22 30l6-4c2-6 6-12 16-26z" fill="url(#aq-quill)" stroke={INK} strokeWidth="1.8" strokeLinejoin="round" />
+      <path d="M55 10c-6 4-11 11-14 20" stroke="#ffd2b0" strokeWidth="1.4" strokeLinecap="round" fill="none" />
     </svg>
   );
 }
@@ -184,21 +261,21 @@ function QuickMatchModal({ canPlay, slotIds, onClose }: { canPlay: boolean; slot
     sound.unlock();
     uiClick();
     if (!canPlay) {
-      setMsg('Движок ещё загружается…');
+      setMsg('Loading engine…');
       return;
     }
     if (!unlocked) {
       sound.play('hit');
-      setMsg(req ? `Карта закрыта: пройди «${MAPS[req].name}».` : 'Карта закрыта.');
+      setMsg(req ? `Map locked: clear "${MAPS[req].name}" first.` : 'Map locked.');
       return;
     }
     if (loadout.length === 0) {
       sound.play('hit');
-      setMsg('Колода пуста — выбери юнитов в Units.');
+      setMsg('Deck is empty — equip units in Units.');
       return;
     }
     sound.play('wave');
-    if (!startMatch(map, d)) setMsg('Не удалось начать матч.');
+    if (!startMatch(map, d)) setMsg('Failed to start match.');
   };
 
   const Art = (
@@ -243,7 +320,7 @@ function QuickMatchModal({ canPlay, slotIds, onClose }: { canPlay: boolean; slot
           <button key={d} type="button" className={`cx-btn ${DIFF_COLOR[d]}`} disabled={!unlocked || !canPlay} onClick={() => go(d)}>
             <span>{DIFFICULTIES[d].name}</span>
             <small>
-              {DIFFICULTIES[d].waves} волн{cleared[`${map}:${d}`] ? ' ✓' : ''}
+              {DIFFICULTIES[d].waves} Waves{cleared[`${map}:${d}`] ? ' ✓' : ''}
             </small>
           </button>
         ))}
@@ -282,19 +359,19 @@ function LogModal({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="cx-sqbtn" aria-label="Первая страница" disabled={page === 0} onClick={() => go(0)}>
+          <button type="button" className="cx-sqbtn" aria-label="First page" disabled={page === 0} onClick={() => go(0)}>
             <Chev double dir="l" />
           </button>
-          <button type="button" className="cx-sqbtn" aria-label="Назад" disabled={page === 0} onClick={() => go(page - 1)}>
+          <button type="button" className="cx-sqbtn" aria-label="Prev" disabled={page === 0} onClick={() => go(page - 1)}>
             <Chev dir="l" />
           </button>
           <span className="lg-page">
             {page + 1}/{LOG_PAGES.length}
           </span>
-          <button type="button" className="cx-sqbtn" aria-label="Вперёд" disabled={page === last} onClick={() => go(page + 1)}>
+          <button type="button" className="cx-sqbtn" aria-label="Next" disabled={page === last} onClick={() => go(page + 1)}>
             <Chev dir="r" />
           </button>
-          <button type="button" className="cx-sqbtn" aria-label="Последняя страница" disabled={page === last} onClick={() => go(last)}>
+          <button type="button" className="cx-sqbtn" aria-label="Last page" disabled={page === last} onClick={() => go(last)}>
             <Chev double dir="r" />
           </button>
         </>
@@ -371,7 +448,7 @@ export function LobbyHud({ canPlay, onGraphicsChange, onBusy }: LobbyHudProps) {
           <button
             type="button"
             className="lh-rank-i"
-            aria-label="Дерево рангов"
+            aria-label="Rank Tree"
             onClick={() => {
               uiClick();
               open('rank');
@@ -385,7 +462,7 @@ export function LobbyHud({ canPlay, onGraphicsChange, onBusy }: LobbyHudProps) {
             </div>
             <div className="lh-rank-row">
               <span className="lh-rank-pct">{rank.percent}%</span>
-              <div className="lh-rank-bar" aria-label={rank.next ? `Дальше: ${rank.next}` : 'Максимальный ранг'}>
+              <div className="lh-rank-bar" aria-label={rank.next ? `Next: ${rank.next}` : 'Max rank'}>
                 <i style={{ width: `${rank.percent}%` }} />
                 <b style={{ left: '20%' }} />
                 <b style={{ left: '40%' }} />
@@ -420,7 +497,7 @@ export function LobbyHud({ canPlay, onGraphicsChange, onBusy }: LobbyHudProps) {
                     key={i}
                     type="button"
                     className="lh-slot empty"
-                    aria-label={`Слот ${i + 1} пуст`}
+                    aria-label={`Empty slot ${i + 1}`}
                     onClick={() => {
                       uiClick();
                       open('units');
@@ -437,7 +514,7 @@ export function LobbyHud({ canPlay, onGraphicsChange, onBusy }: LobbyHudProps) {
                   key={i}
                   type="button"
                   className={`lh-slot r-${def.rarity}`}
-                  aria-label={`${def.name}, слот ${i + 1}`}
+                  aria-label={`${def.name}, slot ${i + 1}`}
                   onClick={() => {
                     uiClick();
                     open('units');
