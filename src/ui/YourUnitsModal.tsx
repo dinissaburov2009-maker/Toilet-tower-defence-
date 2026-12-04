@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { LOADOUT_SLOTS, UNITS } from '../core/data/units';
 import type { UnitId } from '../core/types';
 import { sound } from '../audio/SoundEngine';
-import { BOOSTERS, BOOSTER_KINDS, BOOSTER_MINUTES, sellPrice, useMetaStore } from '../store/metaStore';
+import { BOOSTERS, BOOSTER_KINDS, BOOSTER_MINUTES, sellPrice, useMetaStore, type BoosterKind } from '../store/metaStore';
 import { Modal, RARITY_RANK, fmtNum, uiClick } from './common';
 import { UnitIcon } from './Portrait';
 import { UnitTip } from './UnitTip';
@@ -16,6 +16,11 @@ import './units.css';
  */
 
 type Tab = 'units' | 'items';
+
+const BOOSTER_DESC: Record<BoosterKind, string> = {
+  coins: 'Doubles Coins from matches & AFK',
+  luck: '2x Epic+ chance in Summon',
+};
 
 const fmtLeft = (ms: number): string => {
   const t = Math.max(0, Math.ceil(ms / 1000));
@@ -254,7 +259,7 @@ export function YourUnitsModal({ onClose, onOpenSummon }: Props) {
                 <div className="yu-boost-ico">x2</div>
                 <div className="yu-boost-info">
                   <b>{BOOSTERS[k].name}</b>
-                  <span>{BOOSTERS[k].desc}</span>
+                  <span>{BOOSTER_DESC[k]}</span>
                   <span>
                     {BOOSTER_MINUTES} min · In stock: {boosters[k]}
                   </span>

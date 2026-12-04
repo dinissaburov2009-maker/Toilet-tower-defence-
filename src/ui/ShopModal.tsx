@@ -306,7 +306,7 @@ export function ShopModal({ onClose }: Props) {
           <div className="sh-buy">
             {COUNTS.map((n) => (
               <div key={n} className="sh-buy-col">
-                <button type="button" className="cx-btn green" disabled={gems < crateCost(def, n)} onClick={() => buyCrate(c, n)}>
+                <button type="button" className="cx-btn cyan" disabled={gems < crateCost(def, n)} onClick={() => buyCrate(c, n)}>
                   Buy {n}
                 </button>
                 <div className="sh-price">
@@ -323,17 +323,6 @@ export function ShopModal({ onClose }: Props) {
   return (
     <Modal title="Exclusive Shop!" onClose={onClose} wide cardClass="sh-win">
       <div className="sh">
-        <div className="sh-bal">
-          <div className="cx-pill">
-            <CoinIcon size={22} />
-            {fmtNum(coins)}
-          </div>
-          <div className="cx-pill">
-            <GemIcon size={22} />
-            {fmtNum(gems)}
-          </div>
-        </div>
-
         <div className="sh-crates">{SHOP_CRATES.map(crateCard)}</div>
 
         <div className="sh-sec">Potions</div>
