@@ -98,9 +98,9 @@ const TUN_HW = STREET_W / 2; // 6.1
 const TUN_H = 6.0;
 
 const STAGE_CX = -36.5;
-const STAGE_R = 6.5; // полукруг -43.0 .. -36.5 + прямая часть до края площади X = -30.0
+const STAGE_R = 6.5; // полукруг смотрит ВПЕРЁД на площадь: X ∈ [-36.5, -30.0]; прямая часть позади: X ∈ [-43.0, -36.5]
 const STAGE_H = 1.1;
-const SUMMON_X = -37.0;
+const SUMMON_X = -34.5;
 const TEAL = 0x2cd8ff;
 
 // плиток текстуры на метр (для texBox / scaleUV)
@@ -496,6 +496,18 @@ export function buildLobby(): BuiltLobby {
 
   // ───── материалы ─────
   const stoneMat = texMat(stoneTexture(), 0.8);
+
+  // декоративный городской забор: каменная стенка h + карниз 0.25 (h..h+0.25), коллайдер до 9.0 (не перепрыгнуть с ящиков)
+  const fence = (x0: number, x1: number, z0: number, z1: number, h = 3.8): void => {
+    tblock(x0, x1, z0, z1, 0, h, stoneMat, STONE_K, false);
+    stat.add(texBox(x1 - x0 + 0.2, 0.25, z1 - z0 + 0.2, STONE_K), stoneMat, (x0 + x1) / 2, h + 0.125, (z0 + z1) / 2);
+    addCollider((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, 0, 9.0);
+  };
+  // симметрично на север (+Z) и юг (−Z): z0 < z1 заданы для +Z
+  const fenceNS = (x0: number, x1: number, z0: number, z1: number, h = 3.8): void => {
+    fence(x0, x1, z0, z1, h);
+    fence(x0, x1, -z1, -z0, h);
+  };
   const concreteMat = texMat(concreteTexture(), 0.9);
   const woodMat = texMat(woodTexture(), 0.84);
   const metalTex = metalTexture();
@@ -838,10 +850,13 @@ export function buildLobby(): BuiltLobby {
         const topY = RAMP_H * (((i + 1) * segL) / RAMP_L) + 1.1;
         colliders.push({ minX: cx0 - segL, maxX: cx0, minY: 0, maxY: topY, minZ: zw - 0.35, maxZ: zw + 0.35 });
       }
-      tblock(-HALF_X, RAMP_X0 - RAMP_L, zw - 0.35, zw + 0.35, 0, RAMP_H + 1.1, concreteMat, CONC_K);
+      // визуально борт RAMP_H + 1.1, коллайдер верхней площадки поднят до RAMP_H + 6.0 (нельзя выпрыгнуть за карту)
+      tblock(-HALF_X, RAMP_X0 - RAMP_L, zw - 0.35, zw + 0.35, 0, RAMP_H + 1.1, concreteMat, CONC_K, false);
+      addCollider((-HALF_X + RAMP_X0 - RAMP_L) / 2, zw, RAMP_X0 - RAMP_L + HALF_X, 0.7, 0, RAMP_H + 6.0);
     }
     // невысокий бетонный парапет в конце верхней площадки пандуса (сверху видно небо)
-    tblock(-67.9, -67.1, zc - (STREET_W + 1.4) / 2, zc + (STREET_W + 1.4) / 2, RAMP_H, RAMP_H + 1.2, concreteMat, CONC_K);
+    tblock(-67.9, -67.1, zc - (STREET_W + 1.4) / 2, zc + (STREET_W + 1.4) / 2, RAMP_H, RAMP_H + 1.2, concreteMat, CONC_K, false);
+    addCollider(-67.5, zc, 0.8, STREET_W + 1.4, RAMP_H, RAMP_H + 6.0);
     stat.add(wedgeGeo(RAMP_L, 0.02, RAMP_H + 0.02, 0.25), whiteTile, RAMP_X0, 0, zc - 1.0, 0, Math.PI);
     stat.add(wedgeGeo(RAMP_L, 0.02, RAMP_H + 0.02, 0.25), whiteTile, RAMP_X0, 0, zc + 1.0, 0, Math.PI);
     // ящики наверху пандуса по бокам и 3 отбойника на въезде
@@ -867,6 +882,15 @@ export function buildLobby(): BuiltLobby {
     block(WALL_X1 - 0.8, WALL_X1, zc - TUN_HW, zc + TUN_HW, 0, TUN_H, darkMat);
     jerseyBarrier(53.2, zc - 3.2, 0);
     jerseyBarrier(53.2, zc + 3.2, 0);
+  }
+  // пилястры по бокам туннелей и пояс-карниз на западной лицевой грани эстакады (X = WALL_X0)
+  for (const sz of [-1, 1]) {
+    const zc = sz * STREET_Z;
+    for (const side of [-1, 1]) {
+      const pz = zc + side * (TUN_HW + 0.6);
+      tblock(WALL_X0 - 0.5, WALL_X0, pz - 0.5, pz + 0.5, 0, WALL_H, concreteMat, CONC_K);
+    }
+    tblock(WALL_X0 - 0.6, WALL_X0, zc - (TUN_HW + 1.3), zc + (TUN_HW + 1.3), TUN_H + 0.3, TUN_H + 0.65, concreteMat, CONC_K, false);
   }
   // козырёк 0.45 м + парапет 1.1 м
   stat.add(texBox(WALL_X1 - WALL_X0 + 0.8, 0.45, AREA_Z, CONC_K), concreteMat, (WALL_X0 + WALL_X1) / 2 - 0.2, WALL_H + 0.225, 0);
@@ -1174,6 +1198,30 @@ export function buildLobby(): BuiltLobby {
   building(47, -14.0, 9.0, 12, '-x', 1, 4, true, true);
   building(47, 14.0, 9.0, 12, '-x', 0, 4, false, true);
 
+  // ═════════════ замкнутый периметр: заборы в проулках и щелях, ёлки у стен ═════════════
+  // проулки между домами северного и южного рядов (просветы [-26,-23], [-1,2], [24,27]): перегородка в глубине
+  for (const [gx0, gx1] of [[-26, -23], [-1, 2], [24, 27]]) fenceNS(gx0, gx1, 49.8, 51.2, 3.8);
+  // восточные проходы между крайним домом и эстакадой
+  fenceNS(48.8, 56.2, 47.2, 49.0, 4.2);
+  addTree(54.6, 45.4, 1.0, 0.22);
+  addTree(52.4, 45.9, 0.85, 0.22);
+  addTree(54.6, -45.4, 1.0, 0.22);
+  addTree(52.4, -45.9, 0.85, 0.22);
+  // коридор позади восточных домов: торцы
+  fenceNS(52.8, 56.2, 17.2, 18.6, 4.2);
+  // западные углы и зона позади Summon
+  fenceNS(-52.3, -47.7, 45.8, 47.4, 4.2);
+  fenceNS(-52.6, -51.2, 34.5, 36.2, 4.2);
+  fenceNS(-51.0, -49.5, 19.3, 22.4, 4.0);
+  fenceNS(-50.6, -48.4, 6.4, 10.0, 4.5);
+  // снаружи у западных домов: ёлочки у бортов верхней площадки пандусов
+  for (const sz of [-1, 1]) {
+    addTree(-65, sz * 20, 1.0, 0.02);
+    addTree(-66.3, sz * 21.8, 0.85, 0.02);
+    addTree(-65, sz * 36, 1.0, 0.02);
+    addTree(-66.3, sz * 37.6, 0.85, 0.02);
+  }
+
   // ═════════════ тёмная сцена Summon, Leaderboard, порталы AFK / Trading ═════════════
   const stageMat = stdMat(0x141824, 0.55, 0.48);
   const wallMetal = stdMat(0x1b2030, 0.5, 0.5);
@@ -1266,16 +1314,17 @@ export function buildLobby(): BuiltLobby {
   stageShape.lineTo(0, -STAGE_R);
   const stageGeo = new THREE.ExtrudeGeometry(stageShape, { depth: STAGE_H, bevelEnabled: false, curveSegments: 32, steps: 1 });
   stageGeo.rotateX(-Math.PI / 2);
+  stageGeo.rotateY(Math.PI); // полукруг смотрит вперёд на площадь (+X)
   stat.add(stageGeo, stageMat, STAGE_CX, 0, 0);
   for (let i = 0; i < Math.ceil(STAGE_R); i++) {
     const d2 = STAGE_R * STAGE_R - (i + 0.5) * (i + 0.5);
     if (d2 <= 0) continue;
-    addCollider(STAGE_CX - i - 0.5, 0, 1, Math.sqrt(d2) * 2, 0, STAGE_H);
+    addCollider(STAGE_CX + i + 0.5, 0, 1, Math.sqrt(d2) * 2, 0, STAGE_H);
   }
-  // прямая часть сцены: край ровно стыкуется с площадью (X = PLAZA_X0 = -30.0)
-  block(STAGE_CX, PLAZA_X0, -STAGE_R, STAGE_R, 0, STAGE_H, stageMat);
+  // прямая часть сцены позади полукруга (под колонками и табло); полукруг доходит до края площади X = PLAZA_X0 = -30.0
+  block(-43.0, STAGE_CX, -STAGE_R, STAGE_R, 0, STAGE_H, stageMat);
   const arcGlow = new THREE.TorusGeometry(STAGE_R - 0.14, 0.06, 6, 36, Math.PI);
-  arcGlow.rotateZ(Math.PI / 2);
+  arcGlow.rotateZ(-Math.PI / 2);
   arcGlow.rotateX(-Math.PI / 2);
   stat.add(arcGlow, tealGlow, STAGE_CX, STAGE_H + 0.03, 0);
 
