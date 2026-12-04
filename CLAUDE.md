@@ -39,12 +39,13 @@
   - [x] 2.3 Simulation + CombatSystem (+ core/entities.ts: Enemy/Tower/Projectile/EV)
   - [x] 2.4 EnemyRenderer + VfxPool
 - [x] Этап 3 — GeoBatch + ModelFactory + MapBuilder + TowerRenderer (+ превью-App.tsx; EnemyPlaceholders.ts удалён)
-- [ ] Этап 4 — store/ + UI + App.tsx
+- [x] Этап 4 — store/ + UI + App.tsx (части 4.1–4.4 готовы; остался финальный тест на телефоне)
   - [x] 4.1 store/{storage,metaStore,matchStore}.ts (+ debug.ts читает флаг eruda через StorageAdapter)
   - [x] 4.2 ui/BattleHud.tsx + ui/TowerInspector.tsx; App.tsx теперь читает матч из matchStore (отладочное меню слева — временное)
   - [x] 4.3 ui/{common.tsx,SummonModal.tsx,SettingsModal.tsx} (Lobby.tsx и InventoryModal.tsx удалены в Этапе 3C) + стили .lb-/.sm-/.st- в index.css
   - [x] 4.4 финальный App.tsx (роутер Lobby <-> Battle по matchStore.sim), ui/InstallCard.tsx (PWA), Engine.rendering, адаптив 375px, .dbg-меню удалено
-  - [ ] ФИНАЛ: проверка eruda (?debug=1), чистая сборка на Actions, правки по итогам теста на телефоне
+  - [x] ФИНАЛ: чистая сборка на Actions (коммит `3a9f360`, 04.12.2026; до этого CI падал из-за `LobbyTextures1.ts` — переименован в `LobbyTextures.ts`)
+  - [ ] ФИНАЛ: проверка eruda (`?debug=1`) и тест на телефоне, правки по итогам
 - Апгрейд до уровня Roblox TTD (мастер-промпт `prompt_upgrade_master.txt`):
   - [x] Этап 1 — SkyDome, PlayerRig, PlayerController, TouchControls, освещение/IBL/тени в Engine, базовая 3D-площадь лобби (`LobbyMapBuilder`)
   - [x] Этап 2 — 3D-площадь лобби по скриншотам Roblox TTD:
@@ -56,9 +57,19 @@
     - [x] 3B — `YourUnitsModal` + новый `SummonModal` + ящики/продажа в `metaStore`
     - [x] 3B (редизайн по скринам) — `YourUnitsModal`, `IndexModal`, `SummonModal`, `QuestsModal`, `ShopModal`, `UnitTip.tsx`, `units.css`; `Modal` получил `left`/`footerClass`/`cardClass`; Daily/Weekly квесты сбрасываются по периодам
     - [x] 3C — `IndexModal`, `ShopModal`, `QuestsModal`, `CrateReveal`, `core/data/quests.ts`
-  - [ ] Этап 4 — персонаж в бою, переключатель камеры, графика карт/моделей
+  - [x] Этап 4 — персонаж в бою, переключатель камеры, графика карт:
+    - [x] 4.1 персонаж в бою: физика `PlayerController` на `map.colliders` / `heightAt` / `bound`, спавн `map.spawn`, джойстик и прыжок (`TouchControls`), теневая камера следует за игроком
+    - [x] 4.2 переключатель «Персонаж/Обзор» (`matchStore.camMode`, кнопка в `BattleHud`); установка и выбор башен работают в обоих режимах (`player.onTap/onMove/onDragEnd` повторяют контракт `TouchCamera`)
+    - [x] 4.3 графика карт: трава, деревья/кусты (InstancedMesh), смотровые площадки и ящики с коллайдерами, небо в бою (`setSkyVisible(true)`), пресет освещения по карте (`BuiltMap.lighting`)
+    - [ ] 4.4 внешние `.glb` модели: `public/models/` пуст (`.gitkeep`), все модели процедурные; `AssetLoader` (Draco/Meshopt/KTX2) готов — класть `<id>.glb` по ID юнита/врага
 - Новый план (редизайн под Roblox TTD): Этап 1 (части 1.1–1.4) — данные, сторы, потребители; Этапы 2–4 — визуальный редизайн 3D-лобби, UI-окон и боевого HUD
   - [x] 1.1–1.4 выполнены и доведены в 3D-лобби (мир `176 × 176`, рост `2.40`)
+
+### Заметки к статусу (04.12.2026)
+- CI: сборка зелёная с коммита `3a9f360`; падения 01–03.12 были из-за имени `LobbyTextures1.ts` (импорт ждёт `./LobbyTextures`).
+- Корневой `index.css` — легаси-дубликат, НЕ подключён: `index.html` грузит только `/src/main.tsx`, стили идут из `src/index.css` + `src/ui/*.css`. Править только их; корневой файл — кандидат на удаление.
+- `README.md` почти пуст (один заголовок) — заполнить при случае.
+- Автопроверка 17 правил grep'ом по `src/` (04.12.2026): нарушений нет (нет `TODO`, `any`, голого `from 'three'`, `EffectComposer`, `THREE.Clock`, ручного `requestAnimationFrame`, прямого `localStorage` вне `storage.ts`, `ShaderMaterial`/GLSL).
 
 ## API ядра (для render/ и store/)
 - `new Simulation(mapId, difficulty)`; каждый кадр `sim.update(realDt)`. Фикс. тик 20 Hz, `sim.alpha` — интерполяция.
@@ -83,14 +94,14 @@
 - `render/GeoBatch.ts`: `GeoBatch` (слияние примитивов по материалу, всё приводится к non-indexed), `stdMat()/glowMat()` — общие кэшируемые материалы (не dispose'ить), `disposeGeometries(root)`.
 - `ModelFactory.buildTower(unitId, level 1..5)` -> `TowerRig` (`root`, `yaw`, `update(t, sinceFire, stunned, aim, dt)`, `setShadows`, `dispose`). Модель строится в пространстве высотой 2.6 и масштабируется до `UnitDef.height`; морда/ствол смотрят в +Z, `yaw = tower.aim`. Уровни реально меняют модель (оружие, броня, ядра, кольца).
 - `ModelFactory.buildEnemyModel(enemyId)` -> `EnemyModel` (EnemyRenderer использует его по умолчанию; `.glb` подменяет через AssetLoader).
-- `MapBuilder.buildMap(mapId)` -> `{ root, background, heightAt, update(dt, elapsed), dispose }`. `heightAt` передавать в `EnemyRenderer.heightAt` (мост на cameraman_hq). Объекты зон `blocked` привязаны к их индексам в `maps.ts`. При смене порядка `blocked` обновить MapBuilder.
+- `MapBuilder.buildMap(mapId)` -> `{ root, background, lighting, colliders, spawn, bound, heightAt, update(dt, elapsed), dispose }`. `heightAt` передавать в `EnemyRenderer.heightAt` (мост на cameraman_hq); `colliders/spawn/bound` — в `PlayerController` (персонаж в бою); `lighting` — в `Engine.applyLighting`. Объекты зон `blocked` привязаны к их индексам в `maps.ts`. При смене порядка `blocked` обновить MapBuilder.
 - `TowerRenderer(scene)`: `sync(sim, elapsed, dt)` каждый кадр после `sim.update`; `setGhost(unitId|null, x, z, valid, rotation?)` — призрак + радиус; `setSelected(uid)` — радиус выбранной башни; `getPickables()` + `uidFromObject(obj)` — тап по башне через `TouchCamera.pick()`.
 - Порядок кадра: `cam.update` -> `sim.update` -> `enemyRenderer.sync` -> `towers.sync` -> `vfx.handleEvents` -> `vfx.update` -> звук по событиям -> `sim.clearEvents` -> `map.update`.
 
 ## Контракты store/ и ui/
 - `storage.ts`: `StorageAdapter {getItem,setItem,removeItem}` (синхронный), `getStorageAdapter()/setStorageAdapter()`, `loadJSON/saveJSON`. Прямой `localStorage` вне этого файла запрещён.
 - `metaStore.ts` (`useMetaStore`, ключ `ttd_profile_v3`): `instances`, `loadout` (uid экземпляров до 5), `stats.totalDamage` (ранги), `autoSell`, `CRATES` (`basic/mythic/spider/titan`), бустеры, квесты.
-- `matchStore.ts` (`useMatchStore`): `startMatch(map, diff)` создаёт Simulation (`cashMul`), скорость `1 | 1.5 | 2`, лимит `15` башен на карте, `placeRotation`.
+- `matchStore.ts` (`useMatchStore`): `startMatch(map, diff)` создаёт Simulation (`cashMul`), скорость `1 | 1.5 | 2`, лимит `15` башен на карте, `placeRotation`; камера `camMode: 'char' | 'view'` (`toggleCamMode`); установка `placing/startPlacing/placeCheck/placeAt`; выбор `selectedUid/selectTower`; админ-экшены `adminAddCash/adminHealBase/adminSkipWaves/adminWin`.
 - `BattleHud` и `TowerInspector` читают ТОЛЬКО `useMatchStore`.
 - `InstallCard` показывается в `SettingsModal`.
 
