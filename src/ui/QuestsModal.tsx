@@ -6,13 +6,13 @@ import { CoinIcon, GemIcon, Modal, fmtNum, uiClick } from './common';
 import './units.css';
 
 /**
- * Quests!: белая панель с двумя секциями.
- *  - Daily (Resets in HH:MM:SS) — синяя карточка, Weekly (Resets in Xd HH:MM:SS) — зелёная.
- *  - Строка квеста: название, награда с иконкой гема, прогресс «0/500»; когда готово — кнопка Claim.
- * Прогресс Daily/Weekly считается от начала периода (metaStore.questBase), по истечении периода квесты обнуляются.
+ * Quests!: white panel with two sections.
+ *  - Daily (Resets in HH:MM:SS) — blue card, Weekly (Resets in Xd HH:MM:SS) — green card.
+ *  - Quest row: name, reward with gem/coin icon, progress "0/500"; a Claim button once completed.
+ * Daily/Weekly progress is counted from the start of the period (metaStore.questBase) and resets when it ends.
  */
 
-/** Сколько квестов можно забрать прямо сейчас (для красной точки в HUD). */
+/** How many quests can be claimed right now (drives the red dot in the HUD). */
 export function useClaimableQuests(): number {
   const stats = useMetaStore((s) => s.stats);
   const bestEndless = useMetaStore((s) => s.bestEndless);
@@ -28,7 +28,7 @@ export function useClaimableQuests(): number {
 
   return useMemo(
     () => QUESTS.filter((q) => !claimed[q.id] && questProgress(q) >= q.target).length,
-    // stats / bestEndless / owned / questBase подписывают на изменения, сам прогресс считает стор
+    // stats / bestEndless / owned / questBase subscribe to changes; the store computes the progress itself
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [questProgress, stats, bestEndless, owned.length, claimed, questBase],
   );
@@ -95,7 +95,7 @@ export function QuestsModal({ onClose }: Props) {
     const out: Record<string, number> = {};
     for (const q of QUESTS) out[q.id] = questProgress(q);
     return out;
-    // stats / bestEndless / owned / questBase подписывают окно на изменения; сам прогресс считает стор
+    // stats / bestEndless / owned / questBase subscribe the window to changes; the store computes the progress itself
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [questProgress, stats, bestEndless, owned.length, questBase, claimed]);
 
@@ -106,7 +106,7 @@ export function QuestsModal({ onClose }: Props) {
       return;
     }
     sound.play('upgrade');
-    setMsg(`${q.title}: reward claimed`);
+    setMsg(`Reward claimed: ${q.title}`);
   };
 
   const section = (period: QuestPeriod, title: string, cls: string): ReactNode => (

@@ -6,15 +6,15 @@ import { InstallCard } from './InstallCard';
 import { Modal, fmtNum, uiClick } from './common';
 
 /**
- * Settings! + Your Stats (Этап 3A): крупные кнопки-строки в голубой карточке и блок статистики справа от рамки
- * (на узком экране — внизу карточки).
- * Music = общий звук (muted), Sounds = громкость эффектов (volume > 0): отдельного музыкального канала в движке нет.
+ * Settings! + Your Stats: large single-line rows in a blue card, with the stats block to the right of the card
+ * (below the rows on narrow screens).
+ * Music = global mute, Sounds = effects volume (volume > 0): the engine has no separate music channel.
  */
 
 const GRAPHICS_ORDER: GraphicsLevel[] = ['low', 'medium', 'high'];
 const GRAPHICS_LABEL: Record<GraphicsLevel, string> = { low: 'Low', medium: 'Medium', high: 'High' };
 const GRAPHICS_TONE: Record<GraphicsLevel, string> = { low: 'off', medium: 'mid', high: '' };
-/** Громкость, на которую возвращается «Sounds: On». */
+/** Volume restored when "Sounds" is switched back on. */
 const DEFAULT_VOLUME = 0.8;
 
 const pad2 = (n: number): string => (n < 10 ? `0${n}` : String(n));
@@ -23,7 +23,7 @@ const fmtTime = (sec: number): string => {
   return `${pad2(Math.floor(s / 3600))}:${pad2(Math.floor((s % 3600) / 60))}:${pad2(s % 60)}`;
 };
 
-/* ───────── иконки строк ───────── */
+/* ───────── row icons ───────── */
 const IK = '#0a0a1a';
 const svgp = { fill: 'none', stroke: IK, strokeWidth: 3, strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
 
@@ -92,7 +92,7 @@ interface RowProps {
   icon: ReactNode;
   label: string;
   value: string;
-  /** '' — зелёная, 'off' — красная, 'mid' — оранжевая, 'yel' — жёлтая. */
+  /** '' — green, 'off' — red, 'mid' — orange, 'yel' — yellow. */
   tone?: string;
   onClick: () => void;
 }
@@ -109,7 +109,7 @@ function Row({ icon, label, value, tone = '', onClick }: RowProps) {
 
 interface Props {
   onClose: () => void;
-  /** Применить пресет графики к живому движку (App). */
+  /** Applies the graphics preset to the live engine (App). */
   onGraphicsChange?: (g: GraphicsLevel) => void;
 }
 
@@ -129,7 +129,7 @@ export function SettingsModal({ onClose, onGraphicsChange }: Props) {
 
   const [eruda, setErudaState] = useState<boolean>(isErudaWanted());
   const [confirmReset, setConfirmReset] = useState(false);
-  /** Последняя ненулевая громкость — на неё возвращается «Sounds: On». */
+  /** Last non-zero volume — restored when Sounds is turned back on. */
   const lastVolume = useRef<number>(volume > 0 ? volume : DEFAULT_VOLUME);
 
   const cycleGraphics = (): void => {
@@ -195,17 +195,17 @@ export function SettingsModal({ onClose, onGraphicsChange }: Props) {
   );
 
   return (
-    <Modal title="Settings!" onClose={onClose} side={<div className="sx-stats">{statsView}</div>}>
+    <Modal title="Settings!" onClose={onClose} cardClass="sx-win" side={<div className="sx-stats">{statsView}</div>}>
       <div className="sx-install">
         <InstallCard />
       </div>
       <div className="sx-rows">
         <Row icon={<IcMusic />} label="Music" value={muted ? 'Off' : 'On'} tone={muted ? 'off' : ''} onClick={toggleMusic} />
         <Row icon={<IcSound />} label="Sounds" value={volume > 0 ? 'On' : 'Off'} tone={volume > 0 ? '' : 'off'} onClick={toggleSounds} />
-        <Row icon={<IcGraphics />} label="Графика" value={GRAPHICS_LABEL[graphics]} tone={GRAPHICS_TONE[graphics]} onClick={cycleGraphics} />
+        <Row icon={<IcGraphics />} label="Graphics" value={GRAPHICS_LABEL[graphics]} tone={GRAPHICS_TONE[graphics]} onClick={cycleGraphics} />
         <Row
           icon={<IcFps />}
-          label="Счётчик FPS"
+          label="FPS Counter"
           value={showFps ? 'On' : 'Off'}
           tone={showFps ? '' : 'off'}
           onClick={() => {
@@ -213,10 +213,10 @@ export function SettingsModal({ onClose, onGraphicsChange }: Props) {
             setShowFps(!showFps);
           }}
         />
-        <Row icon={<IcConsole />} label="Консоль eruda" value={eruda ? 'On' : 'Off'} tone={eruda ? '' : 'off'} onClick={toggleEruda} />
+        <Row icon={<IcConsole />} label="Debug Console" value={eruda ? 'On' : 'Off'} tone={eruda ? '' : 'off'} onClick={toggleEruda} />
         <Row
           icon={<IcAdmin />}
-          label="Админ-панель (тест)"
+          label="Admin Panel"
           value={adminEnabled ? 'On' : 'Off'}
           tone={adminEnabled ? '' : 'off'}
           onClick={() => {
@@ -235,18 +235,18 @@ export function SettingsModal({ onClose, onGraphicsChange }: Props) {
                   setConfirmReset(false);
                 }}
               >
-                Отмена
+                Cancel
               </button>
               <button type="button" className="cx-btn red" onClick={doReset}>
-                Да, стереть всё
+                Yes, Reset All
               </button>
             </div>
-            <p className="sx-note warn">Валюта, коллекция, колода и достижения будут удалены без возврата.</p>
+            <p className="sx-note warn">All coins, gems, units and progress will be permanently deleted.</p>
           </>
         ) : (
           <Row
             icon={<IcReset />}
-            label="Сброс прогресса"
+            label="Reset Progress"
             value="Reset"
             tone="off"
             onClick={() => {
