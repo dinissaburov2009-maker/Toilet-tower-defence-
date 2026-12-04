@@ -140,7 +140,7 @@ export function QuestsModal({ onClose }: Props) {
   );
 
   return (
-    <Modal title="Quests!" onClose={onClose} wide cardClass="qs-win">
+    <Modal title="Quests!" onClose={onClose} cardClass="qs-win">
       <div className="qs">
         {section('daily', 'Daily', 'daily')}
         {section('weekly', 'Weekly', 'weekly')}

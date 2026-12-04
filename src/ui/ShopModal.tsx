@@ -40,8 +40,8 @@ function yesterdayKey(): string {
 function Gem({ amount }: { amount: number }) {
   return (
     <span className="sc-money">
-      <GemIcon size={20} />
       {fmtNum(amount)}
+      <GemIcon size={18} />
     </span>
   );
 }
@@ -306,7 +306,7 @@ export function ShopModal({ onClose }: Props) {
           <div className="sh-buy">
             {COUNTS.map((n) => (
               <div key={n} className="sh-buy-col">
-                <button type="button" className="cx-btn cyan" disabled={gems < crateCost(def, n)} onClick={() => buyCrate(c, n)}>
+                <button type="button" className="cx-btn cyan" onClick={() => buyCrate(c, n)}>
                   Buy {n}
                 </button>
                 <div className="sh-price">
@@ -331,13 +331,13 @@ export function ShopModal({ onClose }: Props) {
             const b = BOOSTERS[k];
             return (
               <div key={k} className={`sh-potion ${k}`}>
-                <div className="sh-potion-art">
-                  <PotionArt kind={k} />
-                </div>
                 <div className="sh-potion-info">
                   <div className="sh-potion-name">{k === 'coins' ? 'Coin Boost' : 'Luck Boost'}</div>
                   <div className="sh-potion-sub">2x · {BOOSTER_MINUTES} min</div>
                   <div className="sh-potion-sub">In stock: {boosters[k]}</div>
+                </div>
+                <div className="sh-potion-art">
+                  <PotionArt kind={k} />
                 </div>
                 <div className="sh-potion-buy">
                   <button type="button" className="cx-btn yellow" disabled={coins < b.coinCost} onClick={() => buyBoost(k, 'coins')}>
