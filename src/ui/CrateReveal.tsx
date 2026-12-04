@@ -6,12 +6,12 @@ import { RARITY_NAMES, RARITY_RANK, fmtNum, revealSound, uiClick } from './commo
 import { UnitIcon } from './Portrait';
 import './units.css';
 
-/** Открытие ящиков из Shop: карточки переворачиваются по очереди (тап — пропустить). */
+/** Crate opening in the Shop: cards flip one by one (tap to skip). */
 
 interface Props {
   results: SummonResult[];
   onBack: () => void;
-  /** Подпись и действие кнопки «ещё раз»; disabled — не хватает валюты. */
+  /** Label and action of the "again" button; disabled when currency is short. */
   againLabel: string;
   againDisabled: boolean;
   onAgain: () => void;
@@ -71,17 +71,17 @@ export function CrateReveal({ results, onBack, againLabel, againDisabled, onAgai
       </div>
       {revealing ? (
         <div className="lh-box" style={{ textAlign: 'center', opacity: 0.8 }}>
-          Тап — пропустить анимацию
+          Tap to skip
         </div>
       ) : (
         <>
           <div className="lh-box" style={{ textAlign: 'center' }}>
-            Новых: {newCount}
-            {refund > 0 ? ` · автопродажа: +$${fmtNum(refund)}` : ''}
+            New: {newCount}
+            {refund > 0 ? ` · auto sold: +$${fmtNum(refund)}` : ''}
           </div>
           <div className="lb-row">
             <button type="button" className="cx-btn gray" onClick={() => { uiClick(); onBack(); }}>
-              Назад
+              Back
             </button>
             <button type="button" className="cx-btn purple" disabled={againDisabled} onClick={onAgain}>
               {againLabel}
