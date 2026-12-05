@@ -246,3 +246,24 @@ export function generatePortraits(): Promise<void> {
   if (!job) job = run().catch(() => undefined);
   return job;
 }
+
+/** Перерисовывает один портрет (например, когда догрузился .glb) и публикует обновление. */
+export async function refreshPortrait(kind: PortraitKind, id: string): Promise<void> {
+  if (job) await job;
+  const st = await createStage();
+  if (!st) return;
+  try {
+    const out = document.createElement('canvas');
+    out.width = PORTRAIT_SIZE;
+    out.height = PORTRAIT_SIZE;
+    const ctx = out.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+    const url = renderOne(st, ctx, out, kind, id);
+    if (url) {
+      cache.set(keyOf(kind, id), url);
+      publish();
+    }
+  } finally {
+    st.renderer.dispose();
+  }
+}
