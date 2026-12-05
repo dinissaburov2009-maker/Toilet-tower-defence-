@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { Simulation, type SimSpeed, type SimStatus } from '../core/Simulation';
 import { ENEMIES } from '../core/data/enemies';
-import { MAX_LEVEL, MAX_TOWERS_ON_MAP, UNIT_IDS } from '../core/data/units';
+import { MAX_TOWERS_ON_MAP, UNIT_IDS } from '../core/data/units';
 import type { Tower } from '../core/entities';
 import type { AttackKind, Difficulty, MapId, TargetMode, UnitId } from '../core/types';
 import { useMetaStore } from './metaStore';
@@ -188,7 +188,7 @@ function towerInfo(sim: Simulation, t: Tower): TowerInfo {
     name: t.unit.name,
     attack: t.unit.attack,
     level: t.level,
-    maxLevel: MAX_LEVEL,
+    maxLevel: t.unit.levels.length,
     mode: t.mode,
     totalDamage: Math.floor(t.totalDamage),
     upCost,
@@ -197,7 +197,7 @@ function towerInfo(sim: Simulation, t: Tower): TowerInfo {
     stunned: t.stunLeft > 0,
     earned: Math.floor(t.earned),
     cur: statsView(t, t.level),
-    next: t.level < MAX_LEVEL ? statsView(t, t.level + 1) : null,
+    next: t.level < t.unit.levels.length ? statsView(t, t.level + 1) : null,
   };
 }
 
