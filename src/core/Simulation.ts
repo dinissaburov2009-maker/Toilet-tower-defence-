@@ -1,7 +1,7 @@
 import { CombatSystem, type CombatHost } from './CombatSystem';
 import { DIFFICULTIES, MAPS } from './data/maps';
 import { ENEMIES } from './data/enemies';
-import { MAX_LEVEL, MAX_TOWERS_ON_MAP, SELL_REFUND, UNITS } from './data/units';
+import { MAX_TOWERS_ON_MAP, SELL_REFUND, UNITS } from './data/units';
 import { Enemy, EV, Tower, type Projectile, type SimEvent } from './entities';
 import { PathSystem } from './PathSystem';
 import { WaveSpawner, endlessReward, generateWave, waveEnemyCount } from './WaveSystem';
@@ -377,7 +377,7 @@ export class Simulation implements CombatHost {
 
   /** Цена следующего апгрейда или -1, если достигнут максимум. */
   nextUpgradeCost(t: Tower): number {
-    return t.level >= MAX_LEVEL ? -1 : t.unit.levels[t.level].upgradeCost;
+    return t.level >= t.unit.levels.length ? -1 : t.unit.levels[t.level].upgradeCost;
   }
 
   upgradeTower(uid: number): boolean {
