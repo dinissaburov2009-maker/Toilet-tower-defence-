@@ -282,16 +282,6 @@ function tvHead(c: Ctx, screen: number, s = 1, y = 2.2): THREE.Mesh {
   return scr;
 }
 
-/** Оружие-подгруппа с отдачей. */
-function gun(c: Ctx, x: number, y: number, z: number, len: number, glow: number, recoil: number, scope = false): void {
-  const s = c.sub(x, y, z);
-  s.b.add(box(0.13, 0.17, len), M_METAL, 0, 0, len / 2 - 0.05);
-  s.b.add(box(0.1, 0.2, 0.12), M_DARK, 0, -0.16, 0.1);
-  s.b.add(box(0.16, 0.16, 0.05), glowMat(glow, 3.5), 0, 0, len - 0.03);
-  if (scope) s.b.add(cyl(0.05, 0.05, 0.34, 8), glowMat(glow, 2.5), 0, 0.14, len * 0.45, HP);
-  c.recoil(s.g, recoil);
-}
-
 // ───────────── 10 юнитов ─────────────
 type Builder = (c: Ctx) => void;
 
