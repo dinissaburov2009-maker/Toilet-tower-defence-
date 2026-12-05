@@ -8,7 +8,8 @@ import { TowerRenderer } from './render/TowerRenderer';
 import { buildMap } from './render/MapBuilder';
 import { buildLobby, type BuiltLobby, type LobbyZone } from './render/LobbyMapBuilder';
 import { PlayerController } from './render/PlayerController';
-import { generatePortraits } from './render/PortraitRenderer';
+import { generatePortraits, refreshPortrait } from './render/PortraitRenderer';
+import { assetLoader } from './render/ModelFactory';
 import { EV } from './core/entities';
 import { MAPS } from './core/data/maps';
 import type { Difficulty, MapId, UnitId } from './core/types';
@@ -108,6 +109,10 @@ export default function App() {
           engine.dispose();
           return;
         }
+        assetLoader.init(engine.renderer);
+        void assetLoader.load('cameraman').then((s) => {
+          if (s) void refreshPortrait('unit', 'cameraman');
+        });
         cam = new TouchCamera(engine.camera, canvas);
         enemies = new EnemyRenderer(engine.scene);
         enemies.setShadows(PRESETS[presetRef.current].shadows);
