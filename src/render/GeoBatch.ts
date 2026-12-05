@@ -68,7 +68,7 @@ export class GeoBatch {
 export function disposeGeometries(root: THREE.Object3D): void {
   root.traverse((o: THREE.Object3D) => {
     const m = o as THREE.Mesh;
-    if (m.isMesh) m.geometry.dispose();
+    if (m.isMesh && !m.userData.sharedGeo) m.geometry.dispose();
   });
 }
 
