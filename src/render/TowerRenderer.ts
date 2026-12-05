@@ -2,11 +2,12 @@ import * as THREE from 'three/webgpu';
 import { UNITS } from '../core/data/units';
 import type { Simulation } from '../core/Simulation';
 import type { UnitId } from '../core/types';
-import { TowerRig, buildTower } from './ModelFactory';
+import { TowerRig, buildTower, getTowerAssetRev } from './ModelFactory';
 
 interface Entry {
   uid: number;
   level: number;
+  assetRev: number;
   rig: TowerRig;
   /** Анимация появления/апгрейда: 0 -> 1. */
   pop: number;
@@ -36,6 +37,7 @@ export class TowerRenderer {
   private readonly ghostRigs = new Map<UnitId, TowerRig>();
   private ghostRig: TowerRig | null = null;
   private ghostUnit: UnitId | null = null;
+  private ghostAssetRev = -1;
   private readonly ghostMatOk = new THREE.MeshBasicNodeMaterial({ color: GHOST_OK, transparent: true, opacity: 0.5, depthWrite: false });
   private readonly ghostMatBad = new THREE.MeshBasicNodeMaterial({ color: GHOST_BAD, transparent: true, opacity: 0.5, depthWrite: false });
 
@@ -96,6 +98,13 @@ export class TowerRenderer {
       this.hideGhost();
       return;
     }
+    const assetRev = getTowerAssetRev();
+    if (assetRev !== this.ghostAssetRev) {
+      this.hideGhost();
+      for (const r of this.ghostRigs.values()) r.dispose();
+      this.ghostRigs.clear();
+      this.ghostAssetRev = assetRev;
+    }
     if (this.ghostUnit !== unitId) {
       this.hideGhost();
       let rig = this.ghostRigs.get(unitId);
@@ -146,7 +155,7 @@ export class TowerRenderer {
       let e = this.entries.get(t.uid);
       if (!e) {
         e = this.create(t.uid, t.unitId, t.level, t.x, t.z, stamp);
-      } else if (e.level !== t.level) {
+      } else if (e.level !== t.level || e.assetRev !== getTowerAssetRev()) {
         this.remove(e);
         e = this.create(t.uid, t.unitId, t.level, t.x, t.z, stamp);
       }
@@ -205,7 +214,7 @@ export class TowerRenderer {
     rig.root.add(proxy);
     this.root.add(rig.root);
     this.pickables.push(rig.root);
-    const e: Entry = { uid, level, rig, pop: 0, stamp };
+    const e: Entry = { uid, level, assetRev: rig.assetRev, rig, pop: 0, stamp };
     this.entries.set(uid, e);
     return e;
   }

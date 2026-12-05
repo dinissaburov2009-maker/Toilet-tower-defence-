@@ -3,6 +3,15 @@ import type { EnemyId, UnitId } from '../core/types';
 import { UNITS } from '../core/data/units';
 import type { EnemyModel, EnemyModelPart } from './EnemyRenderer';
 import { GeoBatch, disposeGeometries, glowMat, stdMat } from './GeoBatch';
+import { AssetLoader } from './AssetLoader';
+
+/** Общий загрузчик внешних GLB-моделей (инициализируется в App.tsx). */
+export const assetLoader = new AssetLoader();
+
+/** Ревизия загруженных ассетов: растёт при каждой догрузке .glb. */
+export function getTowerAssetRev(): number {
+  return assetLoader.getRev();
+}
 
 /**
  * ModelFactory — процедурные Roblox-style модели без внешних файлов.
@@ -55,11 +64,15 @@ export class TowerRig {
   readonly spinners: Spinner[] = [];
   readonly pulsers: Pulser[] = [];
   readonly recoils: Recoil[] = [];
+  readonly assetRev: number;
+  /** Цельная GLB-модель: слегка наклоняется при выстреле. */
+  kickObj: THREE.Object3D | null = null;
 
   constructor(
     readonly unitId: UnitId,
     readonly level: number,
   ) {
+    this.assetRev = assetLoader.getRev();
     const s = UNITS[unitId].height / 2.6;
     this.height = UNITS[unitId].height;
     this.scaleG.scale.set(s, s, s);
@@ -94,6 +107,7 @@ export class TowerRig {
       const r = this.recoils[i];
       r.obj.position.z = r.z0 - kick * r.dist;
     }
+    if (this.kickObj) this.kickObj.rotation.x = -kick * 0.08;
     this.stunMark.visible = stunned;
     if (stunned) this.stunMark.rotation.z += 6 * dt;
   }
@@ -282,21 +296,56 @@ function gun(c: Ctx, x: number, y: number, z: number, len: number, glow: number,
 type Builder = (c: Ctx) => void;
 
 const cameraman: Builder = (c) => {
-  const L = c.level;
-  humanoid(c, { suit: 0x1b1c26, trim: 0x4de1ff, arms: L >= 4 ? 'both' : 'right' });
-  cameraHead(c, 0x4de1ff, 1 + (L >= 5 ? 0.12 : 0));
-  if (L === 1) gun(c, 0.59, 1.5, 0.74, 0.36, 0xffe08a, 0.1);
-  else if (L === 2) gun(c, 0.59, 1.5, 0.74, 0.7, 0xffe08a, 0.12);
-  else if (L === 3) gun(c, 0.59, 1.5, 0.74, 0.72, 0x7dff3d, 0.12, true);
-  else {
-    gun(c, 0.59, 1.5, 0.74, 0.74, 0x4de1ff, 0.12, true);
-    gun(c, -0.59, 1.5, 0.74, 0.74, 0x4de1ff, 0.12, true);
+  const suit = stdMat(0x111319, 0.08, 0.72);
+  const black = stdMat(0x0d0e14, 0.1, 0.6);
+  const shirt = stdMat(0xf2f5fa, 0.05, 0.7, true);
+  const camMat = stdMat(0xe6eaf0, 0.1, 0.45);
+  const glass = stdMat(0x0f1a3d, 0.35, 0.15);
+  const gunMat = stdMat(0x232732, 0.5, 0.45);
+
+  // ноги и ботинки (без щитков)
+  for (const sx of [-1, 1]) {
+    c.body.add(box(0.26, 0.9, 0.3), suit, sx * 0.2, 0.45, 0);
+    c.body.add(box(0.3, 0.14, 0.46), black, sx * 0.2, 0.07, 0.06);
   }
-  if (L >= 3) c.body.add(box(0.3, 0.14, 0.4), M_METAL, 0.62, 1.84, 0);
-  if (L >= 5) {
-    c.body.add(cyl(0.025, 0.025, 0.9, 6), M_METAL, -0.3, 2.3, -0.3);
-    c.body.add(sph(0.07, 8, 6), glowMat(0xff3df0, 3.5), -0.3, 2.78, -0.3);
-  }
+  // торс
+  c.body.add(box(0.92, 0.86, 0.5), suit, 0, 1.33, 0);
+  // белая треугольная вставка рубашки + узкий чёрный галстук
+  const tri = new THREE.Shape();
+  tri.moveTo(-0.3, 0.4);
+  tri.lineTo(0.3, 0.4);
+  tri.lineTo(0, -0.12);
+  tri.lineTo(-0.3, 0.4);
+  c.body.add(new THREE.ShapeGeometry(tri), shirt, 0, 1.33, 0.258);
+  c.body.add(box(0.07, 0.46, 0.03), black, 0, 1.5, 0.272);
+  c.body.add(box(0.09, 0.07, 0.04), black, 0, 1.72, 0.272);
+  // шея
+  c.body.add(cyl(0.1, 0.12, 0.2, 10), black, 0, 1.86, 0);
+  // левая рука опущена вдоль тела
+  c.body.add(box(0.22, 0.8, 0.24), suit, -0.59, 1.3, 0);
+  c.body.add(box(0.2, 0.2, 0.2), suit, -0.59, 0.84, 0);
+  // правая рука согнута вверх-вперёд у плеча
+  c.body.add(box(0.22, 0.46, 0.24), suit, 0.59, 1.52, 0);
+  c.body.add(box(0.2, 0.2, 0.5), suit, 0.59, 1.45, 0.22, -0.45);
+  c.body.add(box(0.2, 0.2, 0.2), suit, 0.59, 1.58, 0.5);
+  // пистолет (ствол в +Z, слегка вверх) с группой отдачи
+  const g = c.sub(0.59, 1.62, 0.5);
+  g.g.rotation.x = -0.12;
+  g.b.add(box(0.1, 0.14, 0.42), gunMat, 0, 0.03, 0.2);
+  g.b.add(box(0.09, 0.22, 0.12), gunMat, 0, -0.11, 0.05, 0.15);
+  g.b.add(cyl(0.035, 0.035, 0.14, 8), gunMat, 0, 0.04, 0.48, HP);
+  c.recoil(g.g, 0.1);
+  // изогнутый чёрный кабель сзади: камера -> воротник
+  c.body.add(cyl(0.028, 0.028, 0.2, 6), black, 0, 2.05, -0.46, HP);
+  c.body.add(sph(0.035, 6, 4), black, 0, 2.05, -0.56);
+  c.body.add(cyl(0.028, 0.028, 0.34, 6), black, 0, 1.88, -0.56);
+  c.body.add(sph(0.035, 6, 4), black, 0, 1.71, -0.56);
+  c.body.add(cyl(0.028, 0.028, 0.4, 6), black, 0, 1.74, -0.38, HP);
+  // CCTV-камера: матовый бело-серый корпус, козырёк, объектив и тёмно-синее стекло
+  c.body.add(box(0.66, 0.54, 0.76), camMat, 0, 2.2, 0.02);
+  c.body.add(box(0.72, 0.05, 0.34), camMat, 0, 2.5, 0.3);
+  c.body.add(cyl(0.2, 0.22, 0.24, 16), black, 0, 2.18, 0.5, HP);
+  c.body.add(cyl(0.15, 0.15, 0.04, 16), glass, 0, 2.18, 0.63, HP);
 };
 
 const speakerman: Builder = (c) => {
@@ -625,8 +674,19 @@ const BUILDERS: Record<UnitId, Builder> = {
 export function buildTower(unitId: UnitId, level: number): TowerRig {
   const lv = Math.max(1, Math.min(5, Math.round(level)));
   const c = new Ctx(unitId, lv);
-  pad(c);
-  if (lv >= 3) halo(c, 0.24, 1.14, LV_COLOR[lv - 1], 1.2);
+  if (unitId !== 'cameraman') {
+    pad(c);
+    if (lv >= 3) halo(c, 0.24, 1.14, LV_COLOR[lv - 1], 1.2);
+  }
+  if (assetLoader.getCached(unitId) !== null) {
+    const glb = assetLoader.instantiateSync(unitId, 2.6);
+    if (glb) {
+      c.fixed.build(c.rig.root);
+      c.rig.yaw.add(glb);
+      c.rig.kickObj = glb;
+      return c.rig;
+    }
+  }
   BUILDERS[unitId](c);
   return c.finish();
 }
